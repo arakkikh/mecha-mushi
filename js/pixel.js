@@ -133,6 +133,14 @@ const Pixel = (() => {
     document.head.appendChild(st);
   }
   installTiles();
+  // 小さいアイコンの大きさ：32ドットが実画素の整数倍になる大きさ（--pxs≒20px / --pxm≒32px / --pxl≒40px）
+  (function setSizes() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.style.setProperty) return;
+    const r = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const fit = css => Math.max(1, Math.round(css * r / SIZE)) * SIZE / r + 'px';
+    const st = document.documentElement.style;
+    st.setProperty('--pxs', fit(20)); st.setProperty('--pxm', fit(32)); st.setProperty('--pxl', fit(42));
+  })();
 
   return { SIZE, has, draw, url, img, step, snapCell, blank, dot, text, fitImg };
 })();

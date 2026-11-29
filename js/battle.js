@@ -310,7 +310,7 @@ const BattleUI = (() => {
     html.push(`<button class="btn red" data-act="attack" ${targets.length ? '' : 'disabled'}>⚔️ 攻撃</button>`);
     if (sel.heal) html.push(`<button class="btn green" data-act="heal" ${heals.length ? '' : 'disabled'}>💚 回復</button>`);
     const left = b.deck.filter(c => !c.used).length;
-    if (b.deck.length) html.push(`<button class="btn purple" data-act="card" ${left ? '' : 'disabled'}>🃏 カード <small>${left}</small></button>`);
+    if (b.deck.length) html.push(`<button class="btn purple" data-act="card" ${left ? '' : 'disabled'}>${Art.cardMark()}カード <small>${left}</small></button>`);
     html.push(`<button class="btn" data-act="wait">⏸ 待機</button>`);
     html.push(`<button class="btn gray" data-act="cancel">↩ 戻る</button></div>`);
     showSheet(html.join(''), act => {
@@ -356,10 +356,10 @@ const BattleUI = (() => {
       const c = CARDS[id];
       const ok = E.cardTiles(b, sel, id).length > 0;
       return `<button class="bcard k-${c.kind}" data-act="pick" data-arg="${idxs[0]}" ${ok ? '' : 'disabled'}>
-        <span class="bc-icon">${c.icon}</span><span class="grow"><b>${c.name}</b> <small class="stars">${'★'.repeat(c.rank)}</small> ${idxs.length > 1 ? `<small>×${idxs.length}</small>` : ''}
+        <span class="bc-icon">${Art.card(id)}</span><span class="grow"><b>${c.name}</b> <small class="stars">${'★'.repeat(c.rank)}</small> ${idxs.length > 1 ? `<small>×${idxs.length}</small>` : ''}
         <br><small>${cardSpec(c)}</small><br><small class="muted">${ok ? c.desc : 'ここからは使えない'}</small></span></button>`;
     }).join('');
-    showSheet(`<div class="sheet-title">🃏 カードを使う <small class="muted">（1戦で1回ずつ・残り${b.deck.filter(c => !c.used).length}枚）</small></div>
+    showSheet(`<div class="sheet-title">${Art.cardMark()}カードを使う <small class="muted">（1戦で1回ずつ・残り${b.deck.filter(c => !c.used).length}枚）</small></div>
       <div class="bcards">${rows || '<div class="muted center">カードが残っていません</div>'}</div>
       <div class="btnrow"><button class="btn gray" data-act="back">↩ 戻る</button></div>`, (act, arg) => {
       if (act === 'back') { showActionMenu(); return; }
@@ -395,7 +395,7 @@ const BattleUI = (() => {
     } else if (ts.length) {
       info = `<div class="muted center">対象：${ts.map(t => t.name).join('・')}</div>`;
     }
-    showSheet(`<div class="sheet-title">${c.icon} ${c.name}</div><div class="muted center">${c.desc}</div>${info}
+    showSheet(`<div class="sheet-title">${Art.card(cardSel.id, true)}${c.name}</div><div class="muted center">${c.desc}</div>${info}
       <div class="btnrow"><button class="btn purple big" data-act="use">使う！</button><button class="btn gray" data-act="back">やめる</button></div>`, async act => {
       if (act !== 'use') { clearMarks(); showCardList(); return; }
       hideSheet(); clearMarks();
@@ -535,7 +535,7 @@ const BattleUI = (() => {
     const u = E.byUid(b, ev.uid), c = CARDS[ev.id];
     const p = document.createElement('div');
     p.className = 'cardfx k-' + c.kind;
-    p.innerHTML = `<span>${c.icon}</span><b>${c.name}</b>${ev.mult !== 1 ? `<small>×${ev.mult.toFixed(1)}</small>` : ''}`;
+    p.innerHTML = `<span>${Art.card(ev.id, true)}</span><b>${c.name}</b>${ev.mult !== 1 ? `<small>×${ev.mult.toFixed(1)}</small>` : ''}`;
     p.style.left = `calc(${u.x + 0.5} * var(--cell))`;
     p.style.top = `calc(${u.y} * var(--cell))`;
     $('fxLayer').appendChild(p);
@@ -654,7 +654,7 @@ const BattleUI = (() => {
     }
     if (!u) {
       const left = b.deck.filter(c => !c.used).length;
-      el.innerHTML = t || `<div class="hint">${b.phase === 'player' ? 'ユニットをタップして選択' : '敵が行動中…'}${b.deck.length ? `<br><small>🃏 カード残り ${left}/${b.deck.length}枚</small>` : ''}</div>`;
+      el.innerHTML = t || `<div class="hint">${b.phase === 'player' ? 'ユニットをタップして選択' : '敵が行動中…'}${b.deck.length ? `<br><small>${Art.cardMark()}カード残り ${left}/${b.deck.length}枚</small>` : ''}</div>`;
       return;
     }
     const ty = TYPES[u.type];

@@ -272,10 +272,34 @@ const Art = (() => {
       <rect x="28" y="27" width="8" height="10" rx="2" fill="#ffd34d" stroke="#7a5600" stroke-width="1.5"/>
       <circle cx="32" cy="32" r="1.6" fill="#5a2f0c"/></svg>`;
   }
-  // 装備アイテムのアイコン（ドット絵が無ければ空）
-  function item(id) {
+  const pxOk = k => typeof Pixel !== 'undefined' && Pixel.has(k);
+  // 装備アイテムのアイコン（ドット絵が無ければ空）。small=true で文中用の小さいもの
+  function item(id, small) {
     const k = 'item.' + id;
-    return typeof Pixel !== 'undefined' && Pixel.has(k) ? `<span class="iicon">${Pixel.img(k)}</span>` : '';
+    return pxOk(k) ? (small ? `<span class="pxi">${Pixel.img(k)}</span>` : `<span class="iicon">${Pixel.img(k)}</span>`) : '';
+  }
+  // カードのアイコン（無ければ今までの絵文字）
+  function card(id, small) {
+    const k = 'card.' + id;
+    if (!pxOk(k)) return CARDS[id] ? CARDS[id].icon : '';
+    return small ? `<span class="pxi">${Pixel.img(k)}</span>` : Pixel.img(k, 'cimg');
+  }
+  // カードの種類（攻撃・回復…）のアイコン
+  const kind = k => (pxOk('kind.' + k) ? `<span class="pxi">${Pixel.img('kind.' + k)}</span>` : CARD_KINDS[k].icon);
+  // 「カード」の記号（🃏 の代わり）
+  const cardMark = () => (pxOk('ui.card') ? `<span class="pxi">${Pixel.img('ui.card')}</span>` : '');
+  // 画面用アイコン（ui.〜）。文中用の小さいもの
+  const ui = k => (pxOk('ui.' + k) ? `<span class="pxi">${Pixel.img('ui.' + k)}</span>` : '');
+  // カードパック
+  const pack = id => (pxOk('ui.pack_' + id) ? `<span class="iicon">${Pixel.img('ui.pack_' + id)}</span>` : '');
+  // 宝箱などの中身（{ money } / { item } / { card } / { recipe }）をアイコン付きで
+  function getHtml(get) {
+    const label = Save.getLabel(get);
+    if (get.item) return item(get.item, true) + label;
+    if (get.card) return card(get.card, true) + label;
+    if (get.recipe && RECIPES[get.recipe]) return card(RECIPES[get.recipe].out, true) + label;
+    if (get.money) return ui('coin') + get.money;
+    return label;
   }
   // タイトルの風景（夜空・月・山・草原）。機体は上に重ねて、はねる動きを付ける
   function titleScene(classes, maxCss) {
@@ -331,5 +355,5 @@ const Art = (() => {
     return fa.html + fb.html;
   }
 
-  return { svg, icon, chest, item, titleScene, logo };
+  return { svg, icon, chest, item, card, kind, cardMark, ui, pack, getHtml, titleScene, logo };
 })();

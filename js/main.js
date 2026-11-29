@@ -69,7 +69,7 @@ const App = (() => {
         ${tile('wild', 'wild', '🏜', '荒野モード', `${WILDS.filter(w => d.wild[w.key]).length}/${WILDS.length} 制覇`)}
         ${tile('free', 'free', '⚔️', 'フリーバトル', '腕だめし')}
         ${tile('units', 'units', '🔧', 'ユニット・装備', `仲間 ${d.roster.length}体`)}
-        ${tile('cards', 'cards', '🃏', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
+        ${tile('cards', 'cards', '', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
         ${tile('shop', 'shop', '🛒', 'ショップ', `<span class="coin">${ic('coin', '💰')}</span>${d.money}`)}
         ${tile('settings', 'settings', '⚙️', '設定', 'ミニゲームなど')}
       </div>
@@ -103,7 +103,7 @@ const App = (() => {
       <p><b>相性</b>：牙 ▶ 甲 ▶ 翅 ▶ 牙（有利だとダメージ1.3倍・命中+15）</p>
       <p><b>地形</b>：森＝回避+20、岩場＝防御+3、水＝飛行ユニットのみ通れる。飛行ユニットは地形の効果を受けません。</p>
       <p>敵をタップすると、その敵が動ける範囲（オレンジ）を確認できます。</p>
-      <p><b>カード</b>：行動メニューの「🃏カード」で、デッキ（20枚）のカードを1枚使えます（使うとそのユニットは行動終了）。各カードは1戦に1回だけ。戦闘が終わると全部戻ります。攻撃カードは必ず命中・反撃なし。輪が重なった瞬間にタップするミニゲームで威力が0.6〜1.5倍に変わります（設定でオフにすると常に1.0倍）。</p>
+      <p><b>カード</b>：行動メニューの「${Art.cardMark()}カード」で、デッキ（20枚）のカードを1枚使えます（使うとそのユニットは行動終了）。各カードは1戦に1回だけ。戦闘が終わると全部戻ります。攻撃カードは必ず命中・反撃なし。輪が重なった瞬間にタップするミニゲームで威力が0.6〜1.5倍に変わります（設定でオフにすると常に1.0倍）。</p>
       <p><b>勝利条件</b>：敵全滅・ボス撃破・🚩拠点到達・Nターン防衛（🏠に敵が入ると負け）。画面上の🎯に表示されます。大きいマップは指でスクロール、2本指のピンチや＋－ボタンで拡大縮小。</p>
       <p><b>荒野モード</b>：ストーリーとは別の寄り道マップ40個。いつでも何度でも挑戦でき、勝つたびにお金とカードのドロップ（✨荒野でしか出ないレアカードも）。後半はストーリーより強い敵が出ます。</p>
       <p><b>宝箱</b>：🎁のマスで行動を終えると開きます。中身はお金・武器・パーツなど。<b>敵が先に止まると取られてしまう</b>ので急ごう！ 取った宝箱は記録され、ステージ選択に「宝箱 2/3」のように表示されます。</p>
@@ -142,7 +142,7 @@ const App = (() => {
   function stageIntro(i) {
     const st = STAGES[i];
     const first = i >= D().cleared;
-    const items = first ? (st.reward.items || []).map(id => Save.item(id).name).concat((st.reward.cards || []).map(id => '🃏' + CARDS[id].name)).join('・') : '';
+    const items = first ? (st.reward.items || []).map(id => Art.item(id, true) + Save.item(id).name).concat((st.reward.cards || []).map(id => Art.card(id, true) + CARDS[id].name)).join('・') : '';
     const g = st.goal || { type: 'rout' };
     const waveN = (st.waves || []).reduce((a, w) => a + w.enemies.length, 0);
     modal(`<h3>STAGE ${i + 1}<br>${st.name}</h3>
@@ -179,7 +179,7 @@ const App = (() => {
           <button class="btn small gray" data-act="equip" data-arg="${u.id}">装備</button></div>`;
       }).join('') +
       `<div class="muted">敵の編成</div>${enemyIcons(cfg.enemies)}
-      <button class="slot" data-act="deck"><span class="slot-k">デッキ</span><span class="grow"><b>🃏 ${d.deck.length}/${DECK_SIZE}枚</b>${d.deck.length < DECK_SIZE ? ' <small class="down">（まだ入れられます）</small>' : ''}<br><small>${deckSummary()}</small></span><span class="chev">›</span></button>
+      <button class="slot" data-act="deck"><span class="slot-k">デッキ</span><span class="grow"><b>${Art.cardMark()}${d.deck.length}/${DECK_SIZE}枚</b>${d.deck.length < DECK_SIZE ? ' <small class="down">（まだ入れられます）</small>' : ''}<br><small>${deckSummary()}</small></span><span class="chev">›</span></button>
       <button class="btn red big" data-act="go" ${sortie.length ? '' : 'disabled'}>⚔️ 出撃！（${sortie.length}体）</button>`;
     page('出撃準備', html, cfg.back, (a, arg) => {
       const id = Number(arg);
@@ -197,7 +197,7 @@ const App = (() => {
   function deckSummary() {
     const n = {};
     for (const id of D().deck) n[CARDS[id].kind] = (n[CARDS[id].kind] || 0) + 1;
-    return Object.keys(CARD_KINDS).filter(k => n[k]).map(k => `${CARD_KINDS[k].icon}${CARD_KINDS[k].name}${n[k]}`).join(' ') || 'カードが入っていません';
+    return Object.keys(CARD_KINDS).filter(k => n[k]).map(k => `${Art.kind(k)}${CARD_KINDS[k].name}${n[k]}`).join(' ') || 'カードが入っていません';
   }
 
   // ---------- 戦闘 ----------
@@ -221,7 +221,7 @@ const App = (() => {
     Save.applyBattle(b); // 経験値は負けても残る
     const lines = [];
     // 宝箱の中身は勝ち負けに関係なく持ち帰れる
-    for (const g of got || []) lines.push(`<div class="reward"><span>🎁 宝箱</span><b>${Save.getLabel(g)}</b></div>`);
+    for (const g of got || []) lines.push(`<div class="reward"><span>🎁 宝箱</span><b>${Art.getHtml(g)}</b></div>`);
     const stolen = b.chests.filter(c => c.state === 'stolen').length;
     if (stolen) lines.push(`<div class="reward"><span>宝箱</span><b class="down">敵に${stolen}個取られた…</b></div>`);
     let recruits = [];
@@ -260,7 +260,7 @@ const App = (() => {
       for (const id of items) Save.addItem(id);
       lines.push(`<div class="reward"><span>お金</span><b>💰 +${money}</b></div>`);
       for (const id of items) lines.push(`<div class="reward"><span>入手</span><b>${Art.item(id) || '🎁'} ${Save.item(id).name}</b></div>`);
-      for (const id of cards) { Save.addCard(id); lines.push(`<div class="reward"><span>カード</span><b>${Save.getLabel({ card: id })}</b></div>`); }
+      for (const id of cards) { Save.addCard(id); lines.push(`<div class="reward"><span>カード</span><b>${Art.getHtml({ card: id })}</b></div>`); }
     }
     for (const u of d.roster) {
       if (before.has(u.id) && u.lv > before.get(u.id)) {
@@ -317,7 +317,7 @@ const App = (() => {
   function wildIntro(i) {
     const w = WILDS[i];
     const d = D();
-    const drops = (w.reward.drops || []).map(dr => dr.card ? `${CARDS[dr.card].only === 'wild' ? '✨' : '🃏'}${d.seen[dr.card] || CARDS[dr.card].only !== 'wild' ? CARDS[dr.card].name : '？？？'} <small>${Math.round(dr.rate * 100)}%</small>` : '').join('<br>');
+    const drops = (w.reward.drops || []).map(dr => dr.card ? `${d.seen[dr.card] || CARDS[dr.card].only !== 'wild' ? Art.card(dr.card, true) + CARDS[dr.card].name : Art.cardMark() + '？？？'} <small>${Math.round(dr.rate * 100)}%</small>` : '').join('<br>');
     modal(`<h3>荒野${i + 1}<br>${w.name}</h3>
       <div class="goalbox">🎯 勝利条件：<b>${Engine.goalText(w.goal || { type: 'rout' })}</b><br><small>推奨Lv ${w.lv} / 出撃 ${w.start.length}体 / マップ ${w.rows[0].length}×${w.rows.length}</small></div>
       <div class="muted">敵の編成</div>${enemyIcons(w.enemies)}
@@ -509,7 +509,7 @@ const App = (() => {
   function cardFace(id, known) {
     const c = CARDS[id];
     if (!known) return `<div class="cface unknown"><div class="cf-icon">？</div><div class="cf-name">？？？</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
-    return `<div class="cface k-${c.kind}" data-act="cinfo" data-arg="${id}"><div class="cf-kind">${CARD_KINDS[c.kind].name}</div><div class="cf-icon">${c.icon}</div>
+    return `<div class="cface k-${c.kind}" data-act="cinfo" data-arg="${id}"><div class="cf-kind">${CARD_KINDS[c.kind].name}</div><div class="cf-icon">${Art.card(id)}</div>
       <div class="cf-name">${c.name}</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
   }
   function cardSpecText(c) {
@@ -532,7 +532,7 @@ const App = (() => {
     const d = D();
     let html = cardTabs(tab);
     if (tab === 'deck') {
-      const kinds = [['all', 'すべて']].concat(Object.keys(CARD_KINDS).map(k => [k, CARD_KINDS[k].icon + CARD_KINDS[k].name]));
+      const kinds = [['all', 'すべて']].concat(Object.keys(CARD_KINDS).map(k => [k, Art.kind(k) + CARD_KINDS[k].name]));
       const ids = Object.keys(d.cards).filter(id => cardFilter === 'all' || CARDS[id].kind === cardFilter)
         .sort((a, b) => Object.keys(CARD_KINDS).indexOf(CARDS[a].kind) - Object.keys(CARD_KINDS).indexOf(CARDS[b].kind) || CARDS[a].rank - CARDS[b].rank);
       html += `<div class="deckbar"><div class="deckcount ${d.deck.length === DECK_SIZE ? 'full' : ''}">デッキ <b>${d.deck.length}</b>/${DECK_SIZE}</div>
@@ -541,7 +541,7 @@ const App = (() => {
         <div class="chips">${kinds.map(([k, n]) => `<button class="chip ${cardFilter === k ? 'on' : ''}" data-act="filter" data-arg="${k}">${n}</button>`).join('')}</div>` +
         ids.map(id => {
           const c = CARDS[id], n = Save.inDeck(id), lim = Save.deckLimit(id);
-          return `<div class="crow k-${c.kind} ${n ? 'in' : ''}"><span class="bc-icon" data-act="cinfo" data-arg="${id}">${c.icon}</span>
+          return `<div class="crow k-${c.kind} ${n ? 'in' : ''}"><span class="bc-icon" data-act="cinfo" data-arg="${id}">${Art.card(id)}</span>
             <span class="grow" data-act="cinfo" data-arg="${id}"><b>${c.name}</b> <small class="stars">${'★'.repeat(c.rank)}</small><br><small>${cardSpecText(c)}</small><br><small class="muted">${c.desc}</small></span>
             <span class="stepper"><button data-act="minus" data-arg="${id}" ${n ? '' : 'disabled'}>−</button><b>${n}</b><small>/${lim}</small>
             <button data-act="plus" data-arg="${id}" ${n < lim && d.deck.length < DECK_SIZE ? '' : 'disabled'}>＋</button></span></div>`;
@@ -576,7 +576,7 @@ const App = (() => {
   function potMessage() {
     if (!pot.length) return '<span class="muted">下の手持ちカードをタップして、なべに入れよう（最大' + SYNTH_SLOTS + '枚）</span>';
     const rid = Save.findRecipe(pot);
-    if (rid && D().recipes[rid]) return `→ <b>${CARDS[RECIPES[rid].out].icon} ${CARDS[RECIPES[rid].out].name}</b> ができる！`;
+    if (rid && D().recipes[rid]) return `→ <b>${Art.card(RECIPES[rid].out, true)}${CARDS[RECIPES[rid].out].name}</b> ができる！`;
     if (rid) return '<b class="c-gold">✨ 何かが起こりそう…！</b>';
     if (Save.nearRecipe(pot)) return '<span class="c-gold">あと少しで何かできそう…</span>';
     return '<span class="muted">この組み合わせでは何もできなさそう</span>';
@@ -588,18 +588,18 @@ const App = (() => {
     const slots = [];
     for (let i = 0; i < SYNTH_SLOTS; i++) {
       const id = pot[i];
-      slots.push(id ? `<button class="potslot k-${CARDS[id].kind}" data-act="potdel" data-arg="${i}"><span>${CARDS[id].icon}</span><small>${CARDS[id].name}</small><i>×</i></button>` : '<div class="potslot empty">＋</div>');
+      slots.push(id ? `<button class="potslot k-${CARDS[id].kind}" data-act="potdel" data-arg="${i}"><span>${Art.card(id)}</span><small>${CARDS[id].name}</small><i>×</i></button>` : '<div class="potslot empty">＋</div>');
     }
     const rids = Object.keys(RECIPES);
     const known = rids.filter(r => d.recipes[r]);
     const recipes = known.map(rid => {
       const r = RECIPES[rid], o = CARDS[r.out];
-      const mats = Object.entries(r.in).map(([k, v]) => `<span class="mat ${Save.cardCount(k) >= v ? 'ok' : 'ng'}">${CARDS[k].icon}${CARDS[k].name}×${v} <small>(${Save.cardCount(k)})</small></span>`).join('');
-      return `<div class="recipe"><div class="row"><span class="bc-icon">${o.icon}</span><span class="grow"><b>${o.name}</b> <small class="stars">${'★'.repeat(o.rank)}</small></span>
+      const mats = Object.entries(r.in).map(([k, v]) => `<span class="mat ${Save.cardCount(k) >= v ? 'ok' : 'ng'}">${Art.card(k, true)}${CARDS[k].name}×${v} <small>(${Save.cardCount(k)})</small></span>`).join('');
+      return `<div class="recipe"><div class="row"><span class="bc-icon">${Art.card(r.out)}</span><span class="grow"><b>${o.name}</b> <small class="stars">${'★'.repeat(o.rank)}</small></span>
         <button class="btn small ${Save.canCraft(rid) ? 'purple' : 'gray'}" data-act="potfill" data-arg="${rid}" ${Save.canCraft(rid) ? '' : 'disabled'}>材料を入れる</button></div><div class="mats">${mats}</div></div>`;
     }).join('');
     const own = Object.keys(d.cards).sort((a, b) => Object.keys(CARD_KINDS).indexOf(CARDS[a].kind) - Object.keys(CARD_KINDS).indexOf(CARDS[b].kind) || CARDS[a].rank - CARDS[b].rank)
-      .map(id => `<button class="ownchip k-${CARDS[id].kind}" data-act="potadd" data-arg="${id}" ${potLeft(id) > 0 && pot.length < SYNTH_SLOTS ? '' : 'disabled'}>${CARDS[id].icon}<span>${CARDS[id].name}</span><b>${potLeft(id)}</b></button>`).join('');
+      .map(id => `<button class="ownchip k-${CARDS[id].kind}" data-act="potadd" data-arg="${id}" ${potLeft(id) > 0 && pot.length < SYNTH_SLOTS ? '' : 'disabled'}>${Art.card(id, true)}<span>${CARDS[id].name}</span><b>${potLeft(id)}</b></button>`).join('');
     return `<div class="card pot"><div class="pot-title">🧪 合成なべ</div><div class="potslots">${slots.join('')}</div>
       <div class="potmsg">${potMessage()}</div>
       <div class="btnrow"><button class="btn purple" data-act="synth" ${pot.length ? '' : 'disabled'}>合成する</button><button class="btn gray" data-act="potclear" ${pot.length ? '' : 'disabled'}>空にする</button></div>
@@ -640,7 +640,7 @@ const App = (() => {
   function shop(tab) {
     const d = D();
     const tabs = [['weapon', '武器'], ['part', 'パーツ'], ['card', 'カード'], ['sell', '売る']].map(([k, n]) =>
-      `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${n}</button>`).join('');
+      `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${Art.ui({ weapon: 'free', part: 'settings', card: 'card', sell: 'coin' }[k])}${n}</button>`).join('');
     let list = '';
     if (tab === 'weapon' || tab === 'part') {
       const src = tab === 'weapon' ? WEAPONS : PARTS;
@@ -657,7 +657,7 @@ const App = (() => {
     } else if (tab === 'card') {
       list = CARD_PACKS.map(pk => {
         const locked = pk.unlock && d.cleared < pk.unlock;
-        return `<div class="item"><div class="grow"><b>🃏 ${pk.name}</b> <small class="muted">${pk.count}枚入り</small>
+        return `<div class="item">${Art.pack(pk.id)}<div class="grow"><b>${pk.name}</b> <small class="muted">${pk.count}枚入り</small>
           <div class="muted">${locked ? `ストーリー${pk.unlock}ステージクリアで解放` : pk.desc}</div></div>
           <button class="btn small gold" data-act="pack" data-arg="${pk.id}" ${locked || d.money < pk.price ? 'disabled' : ''}>💰${pk.price}</button></div>`;
       }).join('') + '<div class="muted center">★4のカードはパックからは出ません（合成で作ろう）</div>';
@@ -676,7 +676,7 @@ const App = (() => {
       else if (a === 'pack') {
         const got = Save.buyPack(arg);
         if (!got) return;
-        modal(`<h3>🃏 パックを開けた！</h3><div class="cgrid">${got.map(id => cardFace(id, true)).join('')}</div>
+        modal(`<h3>${Art.pack(arg) || Art.cardMark()}パックを開けた！</h3><div class="cgrid">${got.map(id => cardFace(id, true)).join('')}</div>
           <div class="btnrow"><button class="btn" data-act="ok">OK</button></div>`, () => shop('card'));
       }
     }, true);

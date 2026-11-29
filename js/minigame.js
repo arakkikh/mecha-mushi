@@ -20,7 +20,7 @@ const MiniGame = (() => {
     return new Promise(resolve => {
       const el = document.getElementById('minigame');
       el.innerHTML = `<div class="mg-box">
-        <div class="mg-title">${card.icon} ${card.name}</div>
+        <div class="mg-title">${Art.card(Object.keys(CARDS).find(k => CARDS[k] === card), true)}${card.name}</div>
         <div class="mg-hint">輪が重なった瞬間にタップ！</div>
         <div class="mg-stage"><div class="mg-target"></div><div class="mg-ring"></div><div class="mg-judge"></div></div>
         <div class="mg-dots"><i></i><i></i><i></i></div>

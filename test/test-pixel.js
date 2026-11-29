@@ -24,6 +24,10 @@
     for (const k in WEAPONS) ok(Pixel.has('item.' + k), '武器のアイコン ' + k);
     for (const k in PARTS) ok(Pixel.has('item.' + k), 'パーツのアイコン ' + k);
     ok(Pixel.has('obj.chest') && Pixel.has('obj.chest_lid'), '宝箱のドット絵');
+    for (const k in CARDS) ok(Pixel.has('card.' + k), 'カードのドット絵 ' + k);
+    for (const k in CARD_KINDS) ok(Pixel.has('kind.' + k), 'カードの種類のドット絵 ' + k);
+    for (const p of CARD_PACKS) ok(Pixel.has('ui.pack_' + p.id), 'パックのドット絵 ' + p.id);
+    ok(Pixel.has('ui.card'), 'カードの記号のドット絵');
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {

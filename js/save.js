@@ -161,9 +161,9 @@ const Save = (() => {
   }
   function getLabel(get) {
     if (get.money) return `💰${get.money}`;
-    if (get.item) { const it = item(get.item); return it ? (it.kind === 'weapon' ? '🗡 ' : '⚙️ ') + it.name : '？'; }
-    if (get.recipe) return RECIPES[get.recipe] ? `📜 レシピ「${CARDS[RECIPES[get.recipe].out].name}」` : '？';
-    if (get.card) return CARDS[get.card] ? `🃏 ${CARDS[get.card].name}${'★'.repeat(CARDS[get.card].rank)}` : '？';
+    if (get.item) { const it = item(get.item); return it ? it.name : '？'; }
+    if (get.recipe) return RECIPES[get.recipe] ? `レシピ「${CARDS[RECIPES[get.recipe].out].name}」` : '？';
+    if (get.card) return CARDS[get.card] ? `${CARDS[get.card].name}${'★'.repeat(CARDS[get.card].rank)}` : '？';
     return '？';
   }
   // 宝箱を開けた：中身を受け取って記録
