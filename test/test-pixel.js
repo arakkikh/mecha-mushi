@@ -29,6 +29,14 @@
     for (const p of CARD_PACKS) ok(Pixel.has('ui.pack_' + p.id), 'パックのドット絵 ' + p.id);
     ok(Pixel.has('ui.card'), 'カードの記号のドット絵');
     for (const e in Pixel.EMOJI) ok(Pixel.has(Pixel.EMOJI[e]), '絵文字の代わりのドット絵 ' + e);
+    // 絵は32×32の中心に描く（地形・宝箱のように位置に意味がある絵は除く）
+    for (const k in SPRITES) {
+      const px = SPRITES[k].px;
+      if (!px || k.startsWith('tile.') || k.startsWith('obj.')) continue;
+      let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+      px.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+      ok(Math.abs((x0 + x1) / 2 - 15.5) <= 0.5 && Math.abs((y0 + y1) / 2 - 15.5) <= 0.5, '絵が中心にある ' + k);
+    }
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {
