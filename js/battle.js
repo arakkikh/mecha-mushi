@@ -95,7 +95,8 @@ const BattleUI = (() => {
   function setCell(px, ax, ay) {
     const v = $('boardView');
     const old = cellPx;
-    cellPx = Math.round(px);
+    // ドット絵がぼやけないよう、32ドットの整数倍にそろえる（自動の大きさは画面からはみ出さない側へ）
+    cellPx = Pixel.snapCell(px, zoom ? 'round' : 'floor');
     $('boardWrap').style.setProperty('--cell', cellPx + 'px');
     // 拡大の中心（画面上の ax, ay）がずれないようにスクロールを合わせる
     if (ax !== undefined && old) {
@@ -109,7 +110,9 @@ const BattleUI = (() => {
   function zoomBy(r) {
     const v = $('boardView');
     const [lo, hi] = zoomRange();
-    zoom = Math.max(lo, Math.min(hi, cellPx * r));
+    // ボタンは倍率を1段ずつ（4倍→5倍のように）上げ下げ
+    const step = Pixel.step();
+    zoom = Math.max(lo, Math.min(hi, cellPx + (r > 1 ? step : -step)));
     setCell(zoom, (v.clientWidth || 0) / 2, (v.clientHeight || 0) / 2);
   }
   // (x, y) のマスが見えるようにスクロール
@@ -149,7 +152,7 @@ const BattleUI = (() => {
       e.preventDefault();
       const r = v.getBoundingClientRect();
       const [lo, hi] = zoomRange();
-      zoom = Math.max(lo, Math.min(hi, cellPx * (e.deltaY < 0 ? 1.08 : 0.93)));
+      zoom = Math.max(lo, Math.min(hi, (zoom || cellPx) * (e.deltaY < 0 ? 1.08 : 0.93)));
       setCell(zoom, e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
   }

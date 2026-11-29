@@ -237,7 +237,15 @@ const Art = (() => {
       ${eyes(c, 23, 6)}${bolt(26, 52, c)}${bolt(38, 52, c)}`,
   };
 
+  // ドット絵（js/sprites.js）があればそちらを使う。まだ無い機体は今までのSVG
+  const pxKey = (cls, side) => {
+    const k = `unit.${cls}.${side === 'enemy' ? 'enemy' : 'player'}`;
+    return typeof Pixel !== 'undefined' && Pixel.has(k) ? k : null;
+  };
+
   function svg(cls, side) {
+    const k = pxKey(cls, side);
+    if (k) return Pixel.img(k, side === 'enemy' ? 'flip' : '');
     const c = PAL[side] || PAL.player;
     const draw = DRAW[cls] || DRAW.ari;
     const flip = side === 'enemy' ? ' transform="rotate(180 32 32)"' : '';
@@ -245,6 +253,8 @@ const Art = (() => {
   }
   // 敵も上向きで見せたいとき（図鑑・カードなど）
   function icon(cls, side) {
+    const k = pxKey(cls, side);
+    if (k) return Pixel.img(k);
     const c = PAL[side] || PAL.player;
     return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${(DRAW[cls] || DRAW.ari)(c)}</svg>`;
   }

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドット絵チェック｜メカムシ・タクティクス</title>
+<style>
+  body { margin: 0; padding: 12px; background: #0d1420; color: #eef3fb; font-family: -apple-system, "Hiragino Sans", sans-serif; font-size: 14px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+  button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #31445f; background: #182335; color: #eef3fb; }
+  button.on { background: #3d8bff; border-color: #3d8bff; }
+  .pal { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+  .sw { width: 34px; text-align: center; font-size: 11px; color: #9fb0c8; }
+  .sw i { display: block; width: 34px; height: 24px; border-radius: 4px; border: 1px solid #000; }
+  .item { background: #182335; border-radius: 12px; padding: 10px; margin-bottom: 12px; overflow-x: auto; }
+  .item b { display: block; margin-bottom: 6px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  canvas { display: block; image-rendering: pixelated; background: repeating-conic-gradient(#26324a 0 25%, #1b2538 0 50%) 0 0 / 16px 16px; }
+  small { color: #9fb0c8; }
+</style>
+</head>
+<body>
+<h1>ドット絵チェック</h1>
+<div class="bar"><span>拡大：</span><span id="scales"></span></div>
+<div class="pal" id="pal"></div>
+<div class="item"><b>組み合わせ（草地3×3の上に機体）</b><canvas id="demo"></canvas></div>
+<div id="list"></div>
+<p><small>「PNG（等倍）」で書き出した画像を絵を描くアプリで直し、img/ に置いて js/sprites.js の src に書くと差し替わります。</small></p>
+
+<script src="../js/sprites.js"></script>
+<script src="../js/pixel.js"></script>
+<script>
+'use strict';
+let scale = 4;
+const $ = id => document.getElementById(id);
+
+// 拡大は整数倍のみ。canvas は補間なしで描く
+function blit(cv, src, n, dx, dy) {
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, (dx || 0) * n, (dy || 0) * n, src.width * n, src.height * n);
+}
+function sized(w, h, n) {
+  const cv = document.createElement('canvas');
+  cv.width = w * n; cv.height = h * n;
+  // 画面の画素比で割って、実画素で整数倍になるように表示
+  const r = window.devicePixelRatio || 1;
+  cv.style.width = (w * n / r) + 'px'; cv.style.height = (h * n / r) + 'px';
+  return cv;
+}
+function save(key, n) {
+  const a = document.createElement('a');
+  a.href = Pixel.draw(key, n).toDataURL('image/png');
+  a.download = key.replace(/\./g, '_') + (n > 1 ? `_x${n}` : '') + '.png';
+  a.click();
+}
+function render() {
+  const r = window.devicePixelRatio || 1;
+  const n = scale * r;   // 画面上で scale 倍に見える実画素
+  $('scales').innerHTML = [1, 2, 3, 4, 6, 8].map(s => `<button data-s="${s}" class="${s === scale ? 'on' : ''}">${s}倍</button>`).join(' ');
+  $('pal').innerHTML = Object.entries(PALETTE).map(([k, c]) => `<div class="sw"><i style="background:${c}"></i>${k}</div>`).join('');
+
+  const demo = $('demo'), S = Pixel.SIZE;
+  const d2 = sized(S * 3, S * 3, n);
+  demo.replaceWith(d2); d2.id = 'demo';
+  const g = Pixel.draw('tile.G', 1), u = Pixel.draw('unit.kabuto.player', 1);
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) blit(d2, g, n, x * S, y * S);
+  blit(d2, u, n, S, S);
+
+  $('list').innerHTML = '';
+  for (const key of Object.keys(SPRITES)) {
+    const src = Pixel.draw(key, 1);
+    const box = document.createElement('div');
+    box.className = 'item';
+    box.innerHTML = `<b>${key} <small>${SPRITES[key].src ? '（ファイル：' + SPRITES[key].src + '）' : ''}</small></b><div class="row"></div>`;
+    const row = box.querySelector('.row');
+    const cv = sized(src.width, src.height, n); blit(cv, src, n);
+    row.appendChild(cv);
+    const b1 = document.createElement('button'); b1.textContent = 'PNG（等倍）'; b1.onclick = () => save(key, 1);
+    const b2 = document.createElement('button'); b2.textContent = `PNG（${scale}倍）`; b2.onclick = () => save(key, scale);
+    row.append(b1, b2);
+    $('list').appendChild(box);
+  }
+}
+$('scales').onclick = e => { const s = e.target.dataset.s; if (s) { scale = +s; render(); } };
+render();
+</script>
+</body>
+</html>

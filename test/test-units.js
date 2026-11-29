@@ -8,7 +8,7 @@
       const c = CLASSES[k];
       ok(WEAPONS[c.weapon] && c.cats.includes(WEAPONS[c.weapon].cat), '標準武器 ' + k);
       ok(MOVE_NAMES[c.move] && TYPES[c.type], '移動・相性 ' + k);
-      ok(Art.svg(k, 'player').length > 300 && !Art.svg(k, 'player').includes('undefined'), '絵がある ' + k);
+      ok(Pixel.has(`unit.${k}.player`) || (Art.svg(k, 'player').length > 300 && !Art.svg(k, 'player').includes('undefined')), '絵がある ' + k);
       for (const t in TERRAIN) ok(TERRAIN[t].cost[c.move] > 0, `地形コスト ${t} ${k}`);
     }
     // 全員が仲間になる（重複なし）

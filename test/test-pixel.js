@@ -1,0 +1,31 @@
+// ドット絵データのテスト
+(async () => {
+  try {
+    const cols = Object.keys(PALETTE);
+    ok(cols.length <= 16, 'パレットは16色以内 ' + cols.length);
+    ok(new Set(Object.values(PALETTE).map(c => c.toLowerCase())).size === cols.length, 'パレットに同じ色がない');
+    for (const k in SPRITES) {
+      const s = SPRITES[k];
+      ok(s.src || s.px, '絵かファイルがある ' + k);
+      if (!s.px) continue;
+      ok(s.px.length === Pixel.SIZE, `${k} 縦${Pixel.SIZE}ドット`);
+      s.px.forEach((row, y) => {
+        ok(row.length === Pixel.SIZE, `${k} ${y}行目 横${Pixel.SIZE}ドット`);
+        for (const ch of row) ok(ch === '.' || PALETTE[ch], `${k} ${y}行目 パレットにない色 ${ch}`);
+      });
+      if (k.startsWith('unit.')) {
+        ok(s.px.join('').includes('0'), k + ' 輪郭線がある');
+      }
+      if (k.startsWith('tile.')) ok(!s.px.join('').includes('.'), k + ' 地形は透明なし');
+    }
+    // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
+    window.devicePixelRatio = 3;
+    for (const px of [33, 44, 47, 52, 60]) {
+      const v = Pixel.snapCell(px, 'floor');
+      ok(v <= px && Math.abs(v * 3 / 32 - Math.round(v * 3 / 32)) < 1e-9, `整数倍にそろう ${px}→${v}`);
+    }
+    ok(Pixel.snapCell(52, "round") > Pixel.snapCell(40, "round"), '拡大で大きくなる');
+    window.devicePixelRatio = 1;
+    print(fails === 0 ? 'ALL OK' : `FAILED: ${fails}`);
+  } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
+})();
