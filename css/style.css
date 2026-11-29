@@ -206,7 +206,11 @@ img.px.flip { transform: rotate(180deg); }
 .iicon { display: inline-block; width: 32px; height: 32px; flex: none; vertical-align: middle; margin-right: 6px; background: #0b1220; border-radius: 6px; }
 .iicon img.px { width: 32px; height: 32px; }
 .reward .iicon { margin-right: 2px; }
-.unit.acted .ubody { filter: grayscale(.9) brightness(.65); }
+/* 行動済み：ドット絵は灰色の絵に切りかえる（filter を重ねると iPhone で絵が消えることがあるため）。SVGの絵だけ filter */
+.unit .ubody img.px.gray { display: none; }
+.unit.acted .ubody img.px.norm { display: none; }
+.unit.acted .ubody img.px.gray { display: block; }
+.unit.acted .ubody svg { filter: grayscale(.9) brightness(.65) drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
 .unit.dead { display: none; }
 .unit.dying { opacity: 0; transition: opacity .5s, transform .07s; }
 .unit.boss .ubody { transform: scale(1.12); }
@@ -405,7 +409,7 @@ img.px.flip { transform: rotate(180deg); }
 .cardfx span { font-size: 18px; } .cardfx small { color: var(--gold); font-weight: 900; }
 @keyframes cardIn { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -110%) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -150%); } }
 .unit.warping .ubody { animation: warp .32s ease-in-out; }
-@keyframes warp { 50% { transform: scale(.1) rotate(180deg); opacity: .2; filter: hue-rotate(90deg); } }
+@keyframes warp { 50% { transform: scale(.1) rotate(180deg); opacity: .2; } }
 .unit.para::after, .unit.poison::after { position: absolute; right: -2px; top: -2px; font-size: calc(var(--cell) * .3); }
 .unit.para::after { content: '💫'; }
 .unit.poison::after { content: '🧪'; }

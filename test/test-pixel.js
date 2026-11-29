@@ -37,6 +37,10 @@
       px.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
       ok(Math.abs((x0 + x1) / 2 - 15.5) <= 0.5 && Math.abs((y0 + y1) / 2 - 15.5) <= 0.5, '絵が中心にある ' + k);
     }
+    // 行動済みの機体：灰色は filter ではなく灰色の絵で（iPhone の Safari で絵が消える不具合を避ける）
+    const css = read('css/style.css');
+    ok(!/\.unit\.acted \.ubody\s*\{[^}]*filter/.test(css), '行動済みの箱に filter を使わない');
+    ok(/img\.px\.gray/.test(css), '行動済みは灰色の絵に切りかえる');
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {

@@ -245,7 +245,9 @@ const Art = (() => {
 
   function svg(cls, side) {
     const k = pxKey(cls, side);
-    if (k) return Pixel.img(k, side === 'enemy' ? 'flip' : '');
+    // 戦闘の機体：ふつうの絵と行動済みの灰色の絵を重ねて置き、CSS で切りかえる
+    // （iPhone の Safari は、ドット絵の画像に filter を重ねると絵が消えることがあるため、灰色を filter で作らない）
+    if (k) { const fl = side === 'enemy' ? ' flip' : ''; return Pixel.img(k, 'norm' + fl) + Pixel.img(k, 'gray' + fl, true); }
     const c = PAL[side] || PAL.player;
     const draw = DRAW[cls] || DRAW.ari;
     const flip = side === 'enemy' ? ' transform="rotate(180 32 32)"' : '';

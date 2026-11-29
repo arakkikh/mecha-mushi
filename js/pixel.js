@@ -26,7 +26,15 @@ const Pixel = (() => {
   }
 
   // 絵の文字データを canvas に描く（1ドット = scale×scale）
-  function draw(key, scale) {
+  // 行動済みの灰色：色の明るさから、暗めの灰色（輪郭・灰色の暗・中）に置きかえる
+  const GRAY = {};
+  for (const ch in PALETTE) {
+    const c = PALETTE[ch], r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+    const l = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+    GRAY[ch] = l < 0.15 ? '0' : l < 0.5 ? '1' : '2';
+  }
+
+  function draw(key, scale, gray) {
     const f = find(key);
     const s = f && f.s;
     if (!s || !s.px || typeof document === 'undefined' || !document.createElement) return null;
@@ -38,7 +46,8 @@ const Pixel = (() => {
     ctx.imageSmoothingEnabled = false;
     s.px.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
-        const ch = f.swap && f.swap[row[x]] || row[x];
+        let ch = f.swap && f.swap[row[x]] || row[x];
+        if (gray && ch !== '.') ch = GRAY[ch];
         const col = PALETTE[ch];
         if (!col) continue;            // '.' は透明
         ctx.fillStyle = col;
@@ -49,18 +58,20 @@ const Pixel = (() => {
   }
 
   // 画像のURL（ファイル指定があればそれ、なければ等倍で作ったPNG）
-  function url(key) {
-    if (key in cache) return cache[key];
+  // gray=true で行動済みの灰色版（ファイル指定の絵でも、ドットのデータから灰色版を作る）
+  function url(key, gray) {
+    const ck = key + (gray ? '#gray' : '');
+    if (ck in cache) return cache[ck];
     const f = find(key);
     let u = '';
     // 色替えする敵は、ファイル指定があっても色替え用のファイル（src の .png → _enemy.png）を使う
-    if (f && f.s.src) u = f.enemy ? f.s.src.replace(/\.png$/, '_enemy.png') : f.s.src;
-    else { const cv = draw(key, 1); if (cv) u = cv.toDataURL('image/png'); }
-    return (cache[key] = u);
+    if (f && f.s.src && !gray) u = f.enemy ? f.s.src.replace(/\.png$/, '_enemy.png') : f.s.src;
+    else { const cv = draw(key, 1, gray); if (cv) u = cv.toDataURL('image/png'); }
+    return (cache[ck] = u);
   }
 
-  function img(key, cls) {
-    return `<img class="px${cls ? ' ' + cls : ''}" src="${url(key)}" alt="" draggable="false">`;
+  function img(key, cls, gray) {
+    return `<img class="px${cls ? ' ' + cls : ''}" src="${url(key, gray)}" alt="" draggable="false">`;
   }
 
   // マスの大きさを「32ドット × 整数倍」の実画素にそろえる。
