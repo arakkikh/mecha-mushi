@@ -60,13 +60,14 @@ function blit(cv, src, n, dx, dy) {
 function save(key) {
   const a = document.createElement('a');
   a.href = Pixel.draw(key, 1).toDataURL('image/png');
-  a.download = key.replace(/^(unit|tile|item)\./, '').replace(/\.player$/, '').replace(/\.enemy$/, '_enemy').replace(/\./g, '_') + '.png';
+  a.download = key.replace(/^(unit|tile|item|obj)\./, '').replace(/\.player$/, '').replace(/\.enemy$/, '_enemy').replace(/\./g, '_') + '.png';
   a.click();
 }
 function label(key) {
   const k = key.split('.');
   if (k[0] === 'unit') return (CLASSES[k[1]] ? CLASSES[k[1]].name : k[1]) + (k[2] === 'enemy' ? '（敵）' : '');
   if (k[0] === 'tile') return TERRAIN[k[1]] ? TERRAIN[k[1]].name : k[1];
+  if (k[0] === 'obj') return { chest: '宝箱（本体）', chest_lid: '宝箱（ふた）' }[k[1]] || k[1];
   if (k[0] === 'item') { const it = WEAPONS[k[1]] || PARTS[k[1]]; return it ? it.name : k[1]; }
   return key;
 }
@@ -89,6 +90,7 @@ function render() {
   const units = keys.filter(k => k.startsWith('unit.'));
   const tiles = keys.filter(k => k.startsWith('tile.'));
   const items = keys.filter(k => k.startsWith('item.'));
+  const objs = keys.filter(k => k.startsWith('obj.'));
 
   // 組み合わせ：地形を横に並べ、1段目に味方、2段目に敵
   const cols = tiles.length;
@@ -106,6 +108,7 @@ function render() {
   section('機体（味方）', units, scale);
   section('機体（敵・色替え）', units.map(k => k.replace('.player', '.enemy')), scale);
   section('地形', tiles, scale);
+  if (objs.length) section('マップの物', objs, scale);
   if (items.length) {
     section('武器', items.filter(k => WEAPONS[k.slice(5)]), scale);
     section('パーツ', items.filter(k => PARTS[k.slice(5)]), scale);

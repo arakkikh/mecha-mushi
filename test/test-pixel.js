@@ -23,6 +23,7 @@
     for (const k in TERRAIN) ok(Pixel.has('tile.' + k), '地形のドット絵 ' + k);
     for (const k in WEAPONS) ok(Pixel.has('item.' + k), '武器のアイコン ' + k);
     for (const k in PARTS) ok(Pixel.has('item.' + k), 'パーツのアイコン ' + k);
+    ok(Pixel.has('obj.chest') && Pixel.has('obj.chest_lid'), '宝箱のドット絵');
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {

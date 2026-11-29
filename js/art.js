@@ -258,8 +258,11 @@ const Art = (() => {
     const c = PAL[side] || PAL.player;
     return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${(DRAW[cls] || DRAW.ari)(c)}</svg>`;
   }
-  // 宝箱（木と金具の箱）
+  // 宝箱（木と金具の箱）。ドット絵があれば本体とふたを重ねる（ふたは .lid で開く動き）
   function chest() {
+    if (typeof Pixel !== 'undefined' && Pixel.has('obj.chest') && Pixel.has('obj.chest_lid')) {
+      return `<div class="pxchest">${Pixel.img('obj.chest')}${Pixel.img('obj.chest_lid', 'lid')}</div>`;
+    }
     return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
       <ellipse cx="32" cy="54" rx="20" ry="4" fill="rgba(0,0,0,.35)"/>
       <g class="lid"><path d="M12 30 Q12 16 32 16 Q52 16 52 30 Z" fill="#c9782f" stroke="#5a2f0c" stroke-width="2.5"/>
