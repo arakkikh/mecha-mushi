@@ -589,3 +589,7 @@ img.px.flip { transform: rotate(180deg); }
 /* 名前：1行・はみ出さない（長い名前は文字を少し小さく） */
 .cgrid.book .cf-name { margin-top: 10px; width: 100%; height: 14px; line-height: 14px; font-size: var(--nf, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .cgrid.book .stars { margin-top: 6px; height: 12px; line-height: 12px; flex: none; }
+
+/* タブ：アイコンと文字を1行に（「パー／ツ」のように折り返さない） */
+.tab { white-space: nowrap; display: flex; align-items: center; justify-content: center; padding: 10px 4px; min-width: 0; }
+.tab .pxi { margin: 0 4px 0 0; }
