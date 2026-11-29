@@ -51,16 +51,29 @@ const App = (() => {
   function title() {
     show('scr-title');
     const d = D();
-    $('titleArt').innerHTML = d.roster.slice(0, 5).map(u => Art.icon(u.cls, 'player')).join('');
+    // ドット絵のロゴと風景（作れないときは今までの文字と絵）
+    const wide = Math.min(window.innerWidth || 390, 440);
+    const logo = Art.logo(Math.min(wide - 70, 280));
+    if (logo) $('titleLogo').innerHTML = `<div class="logo-sub">昆虫ロボ シミュレーションRPG</div><div class="logo-px">${logo}</div>`;
+    const scene = Art.titleScene(d.roster.map(u => u.cls), wide - 24);
+    $('titleArt').innerHTML = scene || d.roster.slice(0, 5).map(u => Art.icon(u.cls, 'player')).join('');
+    const ic = (k, alt) => (Pixel.has('ui.' + k) ? Pixel.img('ui.' + k) : alt);
+    const cleared = Math.min(d.cleared, STAGES.length);
+    const tile = (act, k, alt, name, sub) =>
+      `<button class="tbtn" data-act="${act}"><span class="ticon">${ic(k, alt)}</span><span class="tl"><b>${name}</b><small>${sub}</small></span></button>`;
     $('titleMenu').innerHTML = `
-      <button class="btn" data-act="story">📖 ストーリー <small>(${Math.min(d.cleared, STAGES.length)}/${STAGES.length})</small></button>
-      <button class="btn orange" data-act="wild">🏜 荒野モード <small>${WILDS.filter(w => d.wild[w.key]).length}/${WILDS.length}</small></button>
-      <button class="btn red" data-act="free">⚔️ フリーバトル</button>
-      <button class="btn green" data-act="units">🔧 ユニット・装備</button>
-      <button class="btn purple" data-act="cards">🃏 カード <small>デッキ${d.deck.length}/${DECK_SIZE}</small></button>
-      <button class="btn gold" data-act="shop">🛒 ショップ <small>💰${d.money}</small></button>
-      <div class="btnrow"><button class="btn gray small" data-act="help">❓ あそびかた</button><button class="btn gray small" data-act="settings">⚙️ 設定</button></div>
-      <button class="btn gray small" data-act="reset">🗑 データを消す</button>`;
+      <button class="tbtn main" data-act="story"><span class="ticon">${ic('story', '📖')}</span>
+        <span class="tl"><b>ストーリー</b><small>${CHAPTERS.length}章${STAGES.length}ステージ　クリア ${cleared}/${STAGES.length}</small>
+        <span class="tbar"><i style="width:${Math.round(cleared / STAGES.length * 100)}%"></i></span></span><span class="tgo">▶</span></button>
+      <div class="tgrid">
+        ${tile('wild', 'wild', '🏜', '荒野モード', `${WILDS.filter(w => d.wild[w.key]).length}/${WILDS.length} 制覇`)}
+        ${tile('free', 'free', '⚔️', 'フリーバトル', '腕だめし')}
+        ${tile('units', 'units', '🔧', 'ユニット・装備', `仲間 ${d.roster.length}体`)}
+        ${tile('cards', 'cards', '🃏', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
+        ${tile('shop', 'shop', '🛒', 'ショップ', `<span class="coin">${ic('coin', '💰')}</span>${d.money}`)}
+        ${tile('settings', 'settings', '⚙️', '設定', 'ミニゲームなど')}
+      </div>
+      <div class="tlinks"><button data-act="help">あそびかた</button><span>｜</span><button data-act="reset">データを消す</button></div>`;
     $('titleMenu').onclick = e => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;

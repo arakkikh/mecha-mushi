@@ -48,26 +48,52 @@ button { font-family: inherit; touch-action: manipulation; }
 .btnrow .btn { flex: 1; min-width: 30%; }
 
 /* ---------- タイトル ---------- */
-#scr-title {
-  background: radial-gradient(circle at 50% 30%, #1d3a2a 0%, #0d1420 70%);
-}
-.title-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 18px; overflow-y: auto; }
+#scr-title { background: #0b0f18; }
+.title-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 12px; gap: 12px; overflow-y: auto; }
 .title-logo { text-align: center; }
-.logo-sub { color: var(--sub); font-size: 13px; letter-spacing: .1em; }
+.logo-sub { color: var(--sub); font-size: 12px; letter-spacing: .18em; font-weight: 700; }
+.logo-px { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
 .title-logo h1 {
   margin: 6px 0 0; font-size: 44px; line-height: 1.05; font-weight: 900; letter-spacing: .04em;
   color: #9fe870; text-shadow: 0 3px 0 #1f5a17, 0 0 18px rgba(159,232,112,.4);
 }
 .title-logo h1 span { font-size: 30px; color: #fff; text-shadow: 0 3px 0 #2b4a7a; }
-.title-art { display: flex; gap: 4px; }
-.title-art svg, .title-art img.px { width: 64px; height: 64px; animation: bob 2s ease-in-out infinite; }
+.title-art { display: flex; gap: 4px; justify-content: center; }
+.title-art svg, .title-art > img.px { width: 64px; height: 64px; animation: bob 2s ease-in-out infinite; }
 .title-art > :nth-child(2) { animation-delay: .3s; }
 .title-art > :nth-child(3) { animation-delay: .6s; }
 .title-art > :nth-child(4) { animation-delay: .9s; }
 .title-art > :nth-child(5) { animation-delay: 1.2s; }
 @keyframes bob { 50% { transform: translateY(-6px); } }
-.menu { display: flex; flex-direction: column; gap: 10px; width: min(320px, 90vw); }
-.menu .btn { font-size: 18px; padding: 15px; }
+/* 風景：枠はドット風。機体は1ドット単位でカクッとはねる */
+.title-scene { position: relative; border: 3px solid #000; box-shadow: 0 0 0 3px #31445f; }
+.title-scene img.scene { display: block; }
+.tunit { position: absolute; animation: hop 1.6s steps(1) infinite; }
+.tunit img.px { width: 100%; height: 100%; }
+@keyframes hop { 0%, 60%, 100% { transform: translateY(0); } 70%, 90% { transform: translateY(calc(var(--u) * -2)); } 80% { transform: translateY(calc(var(--u) * -3)); } }
+
+.menu { display: flex; flex-direction: column; gap: 8px; width: min(366px, 100%); }
+.tbtn {
+  appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left;
+  background: #131c2c; color: var(--text); font-family: inherit; cursor: pointer;
+  border: 2px solid #2a3a55; box-shadow: inset 0 2px 0 #1c2940 !important;
+}
+.tbtn:active { background: #1b2840; transform: translateY(2px); }
+.tbtn .ticon { width: 32px; height: 32px; flex: none; }
+.tbtn .ticon img.px { width: 32px; height: 32px; }
+.tbtn .tl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tbtn b { font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+.tbtn small { font-size: 11px; color: var(--sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.tbtn .coin img.px { width: 16px; height: 16px; margin-right: 3px; }
+.tbtn.main { padding: 10px 12px; background: #142c48; border-color: #3d8bff; box-shadow: inset 0 2px 0 #24507e !important; }
+.tbtn.main b { font-size: 19px; }
+.tbtn.main .tgo { color: var(--gold); font-size: 16px; animation: blink 1.2s steps(1) infinite; }
+.tbar { display: block; height: 6px; margin-top: 5px; background: #0b111b; border: 2px solid #000; }
+.tbar i { display: block; height: 100%; background: var(--green); }
+.tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tlinks { display: flex; justify-content: center; align-items: center; gap: 6px; color: #3a4a63; margin-top: 2px; }
+.tlinks button { background: none; border: 0; color: var(--sub); font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 6px; }
+.tlinks button:last-child { color: #8a6d74; }
 
 /* ---------- 汎用ページ ---------- */
 .pagebar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -469,3 +495,15 @@ img.px.flip { transform: rotate(180deg); }
 .btn.orange { background: #e0782a; }
 .rare { color: #ffd34d; font-weight: 900; }
 .right { text-align: right; }
+
+/* ===== ドット風の枠（角を2段に削る・丸角をやめる） ===== */
+.btn, .card, .item, .slot, .opt, .ucard, .modal-box, .tab, .tbtn, .fc-side, .st, .mapcard, #infoPanel {
+  border-radius: 0 !important;
+  clip-path: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+    100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+    6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+}
+.btn { box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 0 3px 0 rgba(255,255,255,.18); }
+.btn:active { box-shadow: inset 0 -2px 0 rgba(0,0,0,.3), inset 0 3px 0 rgba(0,0,0,.15); }
+.card, .item, .slot, .opt, .ucard, .modal-box { border-width: 2px; box-shadow: inset 0 2px 0 rgba(255,255,255,.04); }
+.sheet { border-radius: 0; }

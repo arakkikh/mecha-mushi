@@ -277,5 +277,59 @@ const Art = (() => {
     const k = 'item.' + id;
     return typeof Pixel !== 'undefined' && Pixel.has(k) ? `<span class="iicon">${Pixel.img(k)}</span>` : '';
   }
-  return { svg, icon, chest, item };
+  // タイトルの風景（夜空・月・山・草原）。機体は上に重ねて、はねる動きを付ける
+  function titleScene(classes, maxCss) {
+    if (typeof Pixel === 'undefined') return '';
+    const W = 192, H = 88, GY = 56;   // 論理ドット。GY から下が地面
+    const cv = Pixel.blank(W, H);
+    if (!cv) return '';
+    const ctx = cv.getContext('2d'), d = (x, y, c) => Pixel.dot(ctx, x, y, c);
+    for (let y = 0; y < GY; y++) for (let x = 0; x < W; x++) {
+      // 空：上は濃い色、地平線に近いほど青（市松で混ぜる）
+      d(x, y, y < 22 ? '0' : y < 34 ? ((x + y) % 2 ? '0' : '5') : '5');
+    }
+    let seed = 7;
+    const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+    for (let i = 0; i < 26; i++) {
+      const x = 3 + rnd(W - 6), y = 2 + rnd(28), c = ['4', '8', 'b', '3'][rnd(4)];   // 端で欠けないよう内側に
+      d(x, y, c);
+      if (i % 6 === 0) { d(x - 1, y, c); d(x + 1, y, c); d(x, y - 1, c); d(x, y + 1, c); d(x, y, '4'); }
+    }
+    for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) {   // 月
+      const r = x * x + y * y;
+      if (r <= 49) d(160 + x, 14 + y, r > 30 && x + y > 2 ? '3' : '4');
+    }
+    d(157, 12, '3'); d(158, 12, '3'); d(162, 17, '3');
+    // 山（遠い山＝暗い色、ふちを少し明るく）
+    const ridge = x => 40 + Math.round(6 * Math.sin(x / 13) + 4 * Math.sin(x / 5.3 + 1));
+    for (let x = 0; x < W; x++) {
+      const top = ridge(x);
+      for (let y = top; y < GY; y++) d(x, y, y === top ? '2' : '1');
+    }
+    // 地面：草地と森のタイルを並べる
+    const g = Pixel.draw('tile.G', 1), f = Pixel.draw('tile.F', 1);
+    if (g) for (let x = 0; x < W; x += 32) ctx.drawImage(x === 0 || x === 160 ? f || g : g, x, GY);
+    const fit = Pixel.fitImg(cv, maxCss, 'scene');
+    const u = fit.unit;      // 1ドットの表示上の大きさ（px）
+    const list = classes.slice(0, 4);
+    const gap = 36, x0 = Math.round((W - (list.length - 1) * gap - 32) / 2);
+    const units = list.map((cls, i) => Pixel.has(`unit.${cls}.player`)
+      ? `<span class="tunit" style="left:${(x0 + i * gap) * u}px;top:${(GY - 8) * u}px;width:${32 * u}px;height:${32 * u}px;--u:${u}px;animation-delay:${i * 0.25}s">${Pixel.img(`unit.${cls}.player`)}</span>`
+      : '').join('');
+    return `<div class="title-scene" style="width:${W * u}px;height:${H * u}px">${fit.html}${units}</div>`;
+  }
+
+  // ロゴ（ドット文字）
+  function logo(maxCss) {
+    if (typeof Pixel === 'undefined') return null;
+    const a = Pixel.text('メカムシ', 22, ['c', 'd', 'e']), b = Pixel.text('タクティクス', 13, ['5', '6', '7']);
+    if (!a || !b) return null;
+    const fa = Pixel.fitImg(a, maxCss, 'logo-main');
+    // 2行目は1行目と同じ倍率（ドットの大きさをそろえる）
+    const r = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const fb = { html: `<img class="px logo-sub2" src="${b.toDataURL('image/png')}" style="width:${b.width * fa.k / r}px;height:${b.height * fa.k / r}px" alt="" draggable="false">` };
+    return fa.html + fb.html;
+  }
+
+  return { svg, icon, chest, item, titleScene, logo };
 })();

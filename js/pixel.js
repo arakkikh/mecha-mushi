@@ -64,6 +64,62 @@ const Pixel = (() => {
     return mode === 'floor' && v < px * 0.75 ? px : v;
   }
 
+  // 記号の色で塗った canvas を作る（ロゴや風景用の下ごしらえ）
+  function blank(w, h) {
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    const cv = document.createElement('canvas');
+    if (!cv.getContext) return null;
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    return cv;
+  }
+  const dot = (ctx, x, y, ch) => { ctx.fillStyle = PALETTE[ch]; ctx.fillRect(x, y, 1, 1); };
+
+  // 文字をドット化する：端末の文字を小さく描き、にじんだ所を切り捨てて
+  // 輪郭（'0'）・影・3段階の色（ramp = [暗, 中, 明]）を付ける。外部フォントは使わない
+  function text(str, px, ramp) {
+    const font = `900 ${px}px "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif`;
+    const probe = blank(8, 8);
+    if (!probe) return null;
+    const pctx = probe.getContext('2d');
+    pctx.font = font;
+    const w = Math.ceil(pctx.measureText(str).width) + 6, h = Math.ceil(px * 1.35) + 6;
+    const src = blank(w, h), sctx = src.getContext('2d');
+    sctx.font = font; sctx.textBaseline = 'top'; sctx.fillStyle = '#000';
+    sctx.fillText(str, 3, 3);
+    const a = sctx.getImageData(0, 0, w, h).data;
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4 + 3] >= 120;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x1 < x0) return null;
+    // 文字のまわりは輪郭と影の分（上下左右1ドット＋下に影1ドット）だけ残して切り詰める
+    const ox = x0 - 1, oy = y0 - 1;
+    const out = blank(x1 - x0 + 3, y1 - y0 + 4), ctx = out.getContext('2d');
+    for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+      if (on(x, y)) continue;
+      // 影（1つ下）と輪郭（まわり8方向）
+      let edge = false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (on(x + dx, y + dy)) edge = true;
+      if (edge) { dot(ctx, x - ox, y - oy, '0'); dot(ctx, x - ox, y - oy + 1, '0'); }
+    }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!on(x, y)) continue;
+      const t = (y - y0) / Math.max(1, y1 - y0);
+      dot(ctx, x - ox, y - oy, t < 0.42 ? ramp[2] : t < 0.78 ? ramp[1] : ramp[0]);
+    }
+    return out;
+  }
+
+  // canvas を、実画素で整数倍・幅 maxCss 以内で表示する <img>
+  function fitImg(cv, maxCss, cls) {
+    const r = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+    const k = Math.max(1, Math.floor(maxCss * r / cv.width));
+    return { k, unit: k / r, html: `<img class="px${cls ? ' ' + cls : ''}" src="${cv.toDataURL('image/png')}" style="width:${cv.width * k / r}px;height:${cv.height * k / r}px" alt="" draggable="false">` };
+  }
+
   // 地形の背景をCSSに登録（.t-G など）
   function installTiles() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -78,5 +134,5 @@ const Pixel = (() => {
   }
   installTiles();
 
-  return { SIZE, has, draw, url, img, step, snapCell };
+  return { SIZE, has, draw, url, img, step, snapCell, blank, dot, text, fitImg };
 })();
