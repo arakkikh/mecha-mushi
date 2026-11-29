@@ -600,3 +600,7 @@ img.px.flip { transform: rotate(180deg); }
 
 /* 日本語の改行ルールを厳しめに：「ー」「ッ」「ょ」などを行の頭に置かない */
 html { line-break: strict; }
+
+/* 新しい版のお知らせ（戦闘中に新しい版が見つかったとき） */
+.upd-notice { position: fixed; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); z-index: 60; max-width: 92vw;
+  background: #142c48; border: 2px solid #3d8bff; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 12px; clip-path: var(--notch-s); pointer-events: none; }

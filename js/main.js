@@ -14,6 +14,8 @@ const App = (() => {
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.classList.remove('active');
     $(id).classList.add('active');
+    // 新しい版が出ていたら、戦闘以外の画面に移ったときに切りかえる（js/update.js）
+    if (typeof Updater !== 'undefined') Updater.onScreen(id);
   }
 
   function modal(html, onAct) {
@@ -632,6 +634,7 @@ const App = (() => {
     modal(`<h3>⚙️ 設定</h3>
       <div class="setrow"><div class="grow"><b>攻撃カードのミニゲーム</b><div class="muted">オフにすると威力はいつも1.0倍</div></div>
       <button class="btn small ${st.minigame ? 'green' : 'gray'}" data-act="mg">${st.minigame ? 'オン' : 'オフ'}</button></div>
+      <div class="muted center small">版 ${typeof Updater !== 'undefined' && Updater.VERSION ? Updater.VERSION : '—'}</div>
       <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, act => {
       if (act === 'mg') { st.minigame = !st.minigame; Save.write(); settings(back); }
       else if (back) back();
