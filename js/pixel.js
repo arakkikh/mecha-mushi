@@ -15,6 +15,15 @@ const Pixel = (() => {
     return null;
   }
   const has = key => !!find(key);
+  // 絵の下の透明な行の数（絵の見えている下端をそろえるのに使う）
+  function padBottom(key) {
+    const f = find(key);
+    if (!f || !f.s.px) return 0;
+    const rows = f.s.px;
+    let n = 0;
+    for (let y = rows.length - 1; y >= 0 && !/[^.]/.test(rows[y]); y--) n++;
+    return n;
+  }
 
   // 絵の文字データを canvas に描く（1ドット = scale×scale）
   function draw(key, scale) {
@@ -140,6 +149,8 @@ const Pixel = (() => {
     const fit = css => Math.max(1, Math.round(css * r / SIZE)) * SIZE / r + 'px';
     const st = document.documentElement.style;
     st.setProperty('--pxs', fit(20)); st.setProperty('--pxm', fit(32)); st.setProperty('--pxl', fit(42));
+    // カード一覧の絵：--pxl の約1.3倍（iPhone なら 42.7px → 53.3px ＝ 32ドットの5倍）
+    st.setProperty('--pxxl', fit(parseFloat(fit(42)) * 1.3));
   })();
 
   // ===== 絵文字をドット絵に置きかえる =====
@@ -211,5 +222,5 @@ const Pixel = (() => {
     if (icon && link) link.href = icon;
   })();
 
-  return { SIZE, has, draw, url, img, step, snapCell, blank, dot, text, fitImg, emojify, EMOJI };
+  return { SIZE, has, padBottom, draw, url, img, step, snapCell, blank, dot, text, fitImg, emojify, EMOJI };
 })();

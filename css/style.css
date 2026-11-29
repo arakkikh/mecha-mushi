@@ -576,3 +576,16 @@ img.px.flip { transform: rotate(180deg); }
 .cgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cface { min-width: 0; }
 .cf-name { overflow-wrap: anywhere; }
+
+/* ===== カード一覧（図鑑）：絵・名前・★をひとまとまりにして詰める ===== */
+/* 縦横比の固定と上下いっぱいに広げる並べ方をやめ、上から順に積む。高さは中身で決まり、全部同じになる */
+.cgrid.book .cface { aspect-ratio: auto; justify-content: flex-start; padding: 3px 4px 8px; box-shadow: inset 0 22px 0 color-mix(in srgb, var(--kc) 45%, #0b111b); }
+.cgrid.book .cface.unknown { box-shadow: inset 0 22px 0 #1a2333; }
+.cgrid.book .cf-kind { height: 16px; line-height: 16px; flex: none; }
+.cgrid.book .cf-kind.ghost { visibility: hidden; }
+/* 絵：約1.3倍。透明な下の余白の分だけ下へずらし、見えている絵の下端から名前まで 10px にそろえる */
+.cgrid.book .cf-icon { height: var(--pxxl); margin-top: 8px; flex: none; line-height: var(--pxxl); font-size: 40px; }
+.cgrid.book .cf-icon img.px { width: var(--pxxl); height: var(--pxxl); margin: 0 auto; transform: translateY(calc(var(--pb) * var(--pxxl) / 32)); }
+/* 名前：1行・はみ出さない（長い名前は文字を少し小さく） */
+.cgrid.book .cf-name { margin-top: 10px; width: 100%; height: 14px; line-height: 14px; font-size: var(--nf, 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.cgrid.book .stars { margin-top: 6px; height: 12px; line-height: 12px; flex: none; }

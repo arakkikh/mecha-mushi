@@ -508,8 +508,10 @@ const App = (() => {
   let cardsBack = null;
   function cardFace(id, known) {
     const c = CARDS[id];
-    if (!known) return `<div class="cface unknown"><div class="cf-icon">？</div><div class="cf-name">？？？</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
-    return `<div class="cface k-${c.kind}" data-act="cinfo" data-arg="${id}"><div class="cf-kind">${CARD_KINDS[c.kind].name}</div><div class="cf-icon">${Art.card(id)}</div>
+    // 一覧用の目安：--pb＝絵の下の透明な行数、--nf＝名前が1行に収まる文字の大きさ
+    const nf = n => `--nf:${Math.min(12, Math.floor(940 / n.length) / 10)}px`;
+    if (!known) return `<div class="cface unknown" style="--pb:0;${nf('？？？')}"><div class="cf-kind ghost">？</div><div class="cf-icon">？</div><div class="cf-name">？？？</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
+    return `<div class="cface k-${c.kind}" data-act="cinfo" data-arg="${id}" style="--pb:${Pixel.padBottom('card.' + id)};${nf(c.name)}"><div class="cf-kind">${CARD_KINDS[c.kind].name}</div><div class="cf-icon">${Art.card(id)}</div>
       <div class="cf-name">${c.name}</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
   }
   function cardSpecText(c) {
@@ -552,7 +554,7 @@ const App = (() => {
       const all = Object.keys(CARDS);
       const seen = all.filter(id => d.seen[id]).length;
       html += `<div class="card center">見つけたカード <b>${seen}</b> / ${all.length}</div>
-        <div class="cgrid">${all.map(id => cardFace(id, d.seen[id])).join('')}</div>`;
+        <div class="cgrid book">${all.map(id => cardFace(id, d.seen[id])).join('')}</div>`;
     }
     page('カード', html, cardsBack, (a, arg) => {
       if (a === 'ctab') cardsPage(arg, null, true);
