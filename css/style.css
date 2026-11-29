@@ -554,22 +554,23 @@ img.px.flip { transform: rotate(180deg); }
 
 /* ===== 文中や一覧のドット絵アイコン（大きさは js/pixel.js が整数倍になるよう決める） ===== */
 :root { --pxs: 21.333px; --pxm: 32px; --pxl: 42.667px; }
-.pxi { display: inline-block; width: var(--pxs); height: var(--pxs); vertical-align: -0.3em; margin-right: 3px; flex: none; }
+/* 文中のアイコン：中心を日本語の文字の中心（ベースラインから0.38字分の高さ）にそろえ、文字との間を少しあける */
+.pxi { display: inline-block; width: var(--pxs); height: var(--pxs); vertical-align: calc(0.38em - var(--pxs) / 2); margin: 0 4px 0 1px; flex: none; }
 .pxi img.px { width: 100%; height: 100%; }
 .bc-icon { width: var(--pxl); }
 .bc-icon img.px { width: var(--pxl); height: var(--pxl); margin: 0 auto; }
 .cf-icon img.px { width: var(--pxl); height: var(--pxl); margin: 2px auto; }
 .potslot span img.px { width: var(--pxm); height: var(--pxm); }
-.cardfx span .pxi { width: var(--pxm); height: var(--pxm); }
-.mg-title .pxi { width: var(--pxm); height: var(--pxm); }
-.sheet-title .pxi, .modal-box h3 .pxi { width: var(--pxm); height: var(--pxm); }
-.tab .pxi { margin-right: 4px; }
+.cardfx span .pxi { width: var(--pxm); height: var(--pxm); vertical-align: calc(0.38em - var(--pxm) / 2); }
+.mg-title .pxi { width: var(--pxm); height: var(--pxm); vertical-align: calc(0.38em - var(--pxm) / 2); }
+.sheet-title .pxi, .modal-box h3 .pxi { width: var(--pxm); height: var(--pxm); vertical-align: calc(0.38em - var(--pxm) / 2); }
+.tab .pxi { margin-right: 6px; }
 .modal-box h3 .iicon { vertical-align: middle; }
 
 /* 絵文字から置きかえたドット絵：まわりの文字の大きさに合わせる */
-.pxi.emo { width: var(--pxs); height: var(--pxs); vertical-align: -0.3em; margin: 0 1px; }
+.pxi.emo { width: var(--pxs); height: var(--pxs); vertical-align: calc(0.38em - var(--pxs) / 2); margin: 0 3px 0 1px; }
 .mapmark .pxi.emo { width: var(--cell); height: var(--cell); margin: 0; vertical-align: top; }
-.modal-box h3 .pxi.emo, .sheet-title .pxi.emo { width: var(--pxm); height: var(--pxm); }
+.modal-box h3 .pxi.emo, .sheet-title .pxi.emo { width: var(--pxm); height: var(--pxm); vertical-align: calc(0.38em - var(--pxm) / 2); }
 
 /* 図鑑・パックの並び：長いカード名で列が広がって画面からはみ出さないように */
 .cgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
