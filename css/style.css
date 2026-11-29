@@ -496,17 +496,61 @@ img.px.flip { transform: rotate(180deg); }
 .rare { color: #ffd34d; font-weight: 900; }
 .right { text-align: right; }
 
-/* ===== ドット風の枠（角を2段に削る・丸角をやめる） ===== */
-.btn, .card, .item, .slot, .opt, .ucard, .modal-box, .tab, .tbtn, .fc-side, .st, .mapcard, #infoPanel {
-  border-radius: 0 !important;
-  clip-path: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+/* ===== ドット絵風のテーマ（枠・バッジ・帯をそろえる） ===== */
+/* 角の削り方：大きい枠は2段（3px×2）、小さいバッジは1段（2px） */
+:root {
+  --notch: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
     100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
     6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+  --notch-s: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px),
+    calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
 }
+/* 丸角をやめる（ミニゲームの輪のように丸が意味を持つものだけ残す） */
+*:not(.mg-target):not(.mg-ring):not(.mg-dots i) { border-radius: 0 !important; }
+
+/* 線の無い塊（ボタンなど）は角を2段に削る */
+.btn, .tab, .st, #infoPanel, .story, .setrow, .stepper button, .deckbar .deckcount, .chapter {
+  clip-path: var(--notch);
+}
+/* 線で囲んだ枠は角を1ドットだけ欠く（線が角で途切れて見えないように） */
+.card, .item, .slot, .opt, .ucard, .modal-box, .tbtn, .fc-side, .mapcard, .stage, .goalbox, .crow, .bcard, .cface, .potslot, .toast, #zoomBtns button {
+  clip-path: var(--notch-s);
+}
+.chip, .ownchip, .mat, .aff, .tybadge, .fxbadge, .sbadge, .cf-kind, .ulv, .phase, .iicon, .uicon, .bigicon, .info-icon, .foe, .cardfx, .fc-icon {
+  clip-path: var(--notch-s);
+}
+/* 線は2pxのはっきりした線に。外側の影は使わず、内側に明るい線・暗い線を入れて立体に見せる */
+.card, .item, .slot, .opt, .stage, .crow, .bcard, .ownchip, .chip, .toast, .modal-box, .goalbox, .ucard, .potslot, .cface { border-width: 2px; border-style: solid; }
+.card, .item, .slot, .opt, .stage, .ucard, .modal-box, .fc-side { box-shadow: inset 0 2px 0 rgba(255,255,255,.06); }
+.story, .setrow, #infoPanel, .st { box-shadow: inset 0 2px 0 rgba(255,255,255,.05), inset 0 -3px 0 rgba(0,0,0,.25); }
 .btn { box-shadow: inset 0 -4px 0 rgba(0,0,0,.3), inset 0 3px 0 rgba(255,255,255,.18); }
 .btn:active { box-shadow: inset 0 -2px 0 rgba(0,0,0,.3), inset 0 3px 0 rgba(0,0,0,.15); }
-.card, .item, .slot, .opt, .ucard, .modal-box { border-width: 2px; box-shadow: inset 0 2px 0 rgba(255,255,255,.04); }
-.sheet { border-radius: 0; }
+.sheet { border-top: 3px solid #3a5480; box-shadow: inset 0 3px 0 #22314a; }
+
+/* グラデーションをやめて、平らな色＋帯に */
+.cface { background: #101a2c; box-shadow: inset 0 24px 0 color-mix(in srgb, var(--kc) 45%, #0b111b); }
+.cface.unknown { box-shadow: none; }
+.cf-kind { background: #0b111b; }
+.chapter { background: #2a220c; border-left: 6px solid var(--gold); box-shadow: inset 0 2px 0 #4a3c14; }
+.pot { background: #1f1736; }
+.banner.player { background: #1e50aa; box-shadow: inset 0 4px 0 #3d7de8, inset 0 -4px 0 #0b1a3a; }
+.banner.enemy { background: #961928; box-shadow: inset 0 4px 0 #e0484a, inset 0 -4px 0 #3a0a10; }
+.stage.cleared { border-color: #8a7420; box-shadow: inset 0 2px 0 rgba(255,211,77,.12); }
+.goalbox { border-color: #6a5313; box-shadow: inset 0 2px 0 #3a2e10; }
+.toast { background: #0b111b; border-color: #3a5480; }
+#boardWrap { border-radius: 0; box-shadow: 0 0 0 3px #000, 0 0 0 5px #26364d; }
+#zoomBtns button { background: #142034; border: 2px solid #2a3a55; }
+.ucard .check { border-width: 2px; }
+
+/* ゲージ：黒いふちの四角いバー */
+.hpbar, .bar, .expbar, .tbar { box-shadow: 0 0 0 1px #000; }
+.bar, .expbar { background: #0b111b; }
+
+/* 戦闘：武器の表示と、ドット絵の弾 */
+.fc-wpn, .info-wpn { font-size: 12px; color: #cfe0f5; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.info-wpn { justify-content: flex-start; }
+.shot.pxshot { background: none; width: var(--pxm); height: var(--pxm); left: calc(var(--pxm) / -2); top: calc(var(--pxm) / -2); filter: drop-shadow(0 0 3px rgba(255,255,255,.6)); }
+.shot.pxshot img.px { width: 100%; height: 100%; }
 
 /* ===== 文中や一覧のドット絵アイコン（大きさは js/pixel.js が整数倍になるよう決める） ===== */
 :root { --pxs: 21.333px; --pxm: 32px; --pxl: 42.667px; }
@@ -526,3 +570,8 @@ img.px.flip { transform: rotate(180deg); }
 .pxi.emo { width: var(--pxs); height: var(--pxs); vertical-align: -0.3em; margin: 0 1px; }
 .mapmark .pxi.emo { width: var(--cell); height: var(--cell); margin: 0; vertical-align: top; }
 .modal-box h3 .pxi.emo, .sheet-title .pxi.emo { width: var(--pxm); height: var(--pxm); }
+
+/* 図鑑・パックの並び：長いカード名で列が広がって画面からはみ出さないように */
+.cgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cface { min-width: 0; }
+.cf-name { overflow-wrap: anywhere; }

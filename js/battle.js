@@ -423,6 +423,7 @@ const BattleUI = (() => {
       <div class="fc-side ${u.side}">
         <div class="fc-icon">${Art.icon(u.cls, u.side)}</div>
         <div class="fc-name">${u.name} <small>Lv${u.lv}</small></div>
+        <div class="fc-wpn">${Art.item(u.weapon, true)}${WEAPONS[u.weapon] ? WEAPONS[u.weapon].name : ''}</div>
         <div class="fc-hp">HP ${u.hp} → <b>${hpAfter}</b></div>
         <div class="fc-row"><span>与ダメージ</span><b>${dmg === null ? '−' : dmg}${dmg !== null && u.fx === 'double' ? '×2' : ''}</b></div>
         <div class="fc-row"><span>命中率</span><b>${hit === null ? '−' : hit + '%'}</b></div>
@@ -572,6 +573,8 @@ const BattleUI = (() => {
   function shot(a, d) {
     const p = document.createElement('div');
     p.className = 'shot ' + a.side;
+    // 弾はその武器のドット絵（無ければ光の玉）
+    if (Pixel.has('item.' + a.weapon)) { p.classList.add('pxshot'); p.innerHTML = Pixel.img('item.' + a.weapon); }
     p.style.transform = `translate(calc(${a.x + 0.5} * var(--cell)), calc(${a.y + 0.5} * var(--cell)))`;
     $('fxLayer').appendChild(p);
     requestAnimationFrame(() => {
@@ -664,6 +667,7 @@ const BattleUI = (() => {
         <div class="info-name">${u.name} <small>Lv${u.lv}${u.side === 'player' ? ` EXP${u.exp}` : ''}</small> <span class="tybadge" style="background:${ty.color}">${ty.name}</span></div>
         <div class="info-hp"><div class="bar"><i style="width:${u.hp / u.maxhp * 100}%"></i></div>${u.hp}/${u.maxhp}</div>
         <div class="info-stats">攻${u.atk} 防${u.def} 移${u.mov} 射${u.rmin === u.rmax ? u.rmin : u.rmin + '-' + u.rmax} ${MOVE_NAMES[u.move]}${u.heal ? ' 回復' + u.heal : ''}${u.fx ? ` <span class="fxbadge">${FX_NAMES[u.fx]}</span>` : ''}</div>
+        <div class="info-wpn">${Art.item(u.weapon, true)}${WEAPONS[u.weapon] ? WEAPONS[u.weapon].name : ''}</div>
         ${statusBadges(u)}
       </div></div>${t}`;
   }
