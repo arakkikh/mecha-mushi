@@ -142,5 +142,74 @@ const Pixel = (() => {
     st.setProperty('--pxs', fit(20)); st.setProperty('--pxm', fit(32)); st.setProperty('--pxl', fit(42));
   })();
 
-  return { SIZE, has, draw, url, img, step, snapCell, blank, dot, text, fitImg };
+  // ===== 絵文字をドット絵に置きかえる =====
+  // 画面に出る文章（データの説明文・通知・ポップアップなど）に絵文字があれば、自動でドット絵の <span class="pxi"> にする。
+  // ★や→のような「文字」はそのまま。新しい絵文字を使うときはここに足す。
+  const EMOJI = {
+    '💰': 'ui.coin', '🏠': 'ui.home', '🎯': 'ui.target', '🎁': 'ui.gift', '✨': 'ui.sparkle', '🧪': 'ui.flask', '⚔': 'ui.free',
+    '🚩': 'ui.flag', '⚙': 'ui.settings', '💫': 'ui.dizzy', '🏆': 'ui.trophy', '↩': 'ui.back', '🔒': 'ui.lock', '✔': 'ui.check',
+    '📜': 'ui.scroll', '💨': 'ui.puff', '⏸': 'ui.wait', '📖': 'ui.story', '🏜': 'ui.wild', '🔧': 'ui.units', '🛒': 'ui.shop',
+    '🃏': 'ui.card', '⬆': 'kind.buff', '💥': 'kind.attack', '💚': 'kind.heal', '💀': 'kind.status', '🪲': 'unit.kabuto.player',
+    '🌲': 'tile.F', '🪨': 'tile.R', '🌼': 'tile.B', '⚡': 'tile.E', '🔥': 'tile.L', '☁': 'tile.C', '🫧': 'tile.M',
+  };
+  // カードの絵文字（データの icon）もカードの絵に
+  if (typeof CARDS !== 'undefined') for (const id in CARDS) if (CARDS[id].icon && !EMOJI[CARDS[id].icon] && SPRITES['card.' + id]) EMOJI[CARDS[id].icon] = 'card.' + id;
+  const EMO_RE = new RegExp('(' + Object.keys(EMOJI).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\uFE0F?', 'g');
+  const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+  function emojiNode(t) {
+    const s = t.nodeValue;
+    if (!s || !EMO_RE.test(s)) return;
+    EMO_RE.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while ((m = EMO_RE.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      const k = EMOJI[m[1]];
+      if (has(k)) {
+        const sp = document.createElement('span');
+        sp.className = 'pxi emo';
+        sp.innerHTML = img(k);
+        frag.appendChild(sp);
+      } else frag.appendChild(document.createTextNode(m[0]));
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    t.parentNode.replaceChild(frag, t);
+  }
+  function emojify(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (root.parentNode && !SKIP[root.parentNode.nodeName]) emojiNode(root); return; }
+    if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    const w = document.createTreeWalker(root, 4);
+    const list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(t => { if (t.parentNode && !SKIP[t.parentNode.nodeName]) emojiNode(t); });
+  }
+  if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+    emojify(document.body);
+    new MutationObserver(muts => {
+      for (const m of muts) {
+        if (m.type === 'characterData') emojify(m.target);
+        else m.addedNodes.forEach(n => emojify(n));
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  // ユニットの状態マーク（マヒ・毒）と、タブのアイコン
+  (function installMarks() {
+    if (typeof document === 'undefined' || !document.head) return;
+    const d = url('ui.dizzy'), f = url('ui.flask');
+    if (d && f) {
+      const st = document.createElement('style');
+      st.textContent = `.unit.para::after,.unit.poison::after{content:''!important;width:calc(var(--cell)*.5);height:calc(var(--cell)*.5);image-rendering:pixelated;background-size:100% 100%;background-repeat:no-repeat;}
+.unit.para::after{background-image:url("${d}");}.unit.poison::after{background-image:url("${f}");}
+.unit.para.poison::after{width:var(--cell);background-image:url("${d}"),url("${f}");background-size:50% 100%,50% 100%;background-position:left,right;}`;
+      document.head.appendChild(st);
+    }
+    const icon = url('unit.kabuto.player');
+    const link = document.querySelector && document.querySelector('link[rel=icon]');
+    if (icon && link) link.href = icon;
+  })();
+
+  return { SIZE, has, draw, url, img, step, snapCell, blank, dot, text, fitImg, emojify, EMOJI };
 })();

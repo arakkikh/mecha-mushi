@@ -521,3 +521,8 @@ img.px.flip { transform: rotate(180deg); }
 .sheet-title .pxi, .modal-box h3 .pxi { width: var(--pxm); height: var(--pxm); }
 .tab .pxi { margin-right: 4px; }
 .modal-box h3 .iicon { vertical-align: middle; }
+
+/* 絵文字から置きかえたドット絵：まわりの文字の大きさに合わせる */
+.pxi.emo { width: var(--pxs); height: var(--pxs); vertical-align: -0.3em; margin: 0 1px; }
+.mapmark .pxi.emo { width: var(--cell); height: var(--cell); margin: 0; vertical-align: top; }
+.modal-box h3 .pxi.emo, .sheet-title .pxi.emo { width: var(--pxm); height: var(--pxm); }

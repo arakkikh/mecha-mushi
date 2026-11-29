@@ -28,6 +28,7 @@
     for (const k in CARD_KINDS) ok(Pixel.has('kind.' + k), 'カードの種類のドット絵 ' + k);
     for (const p of CARD_PACKS) ok(Pixel.has('ui.pack_' + p.id), 'パックのドット絵 ' + p.id);
     ok(Pixel.has('ui.card'), 'カードの記号のドット絵');
+    for (const e in Pixel.EMOJI) ok(Pixel.has(Pixel.EMOJI[e]), '絵文字の代わりのドット絵 ' + e);
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {
