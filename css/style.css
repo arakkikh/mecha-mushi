@@ -169,6 +169,10 @@ img.px { display: block; image-rendering: -webkit-optimize-contrast; image-rende
 img.px.flip { transform: rotate(180deg); }
 .unit .ubody:has(> img.px) { padding: 0; }
 .cell { image-rendering: crisp-edges; image-rendering: pixelated; }
+/* 装備アイコン：32ドットを等倍（iPhoneでは実画素の3倍） */
+.iicon { display: inline-block; width: 32px; height: 32px; flex: none; vertical-align: middle; margin-right: 6px; background: #0b1220; border-radius: 6px; }
+.iicon img.px { width: 32px; height: 32px; }
+.reward .iicon { margin-right: 2px; }
 .unit.acted .ubody { filter: grayscale(.9) brightness(.65); }
 .unit.dead { display: none; }
 .unit.dying { opacity: 0; transition: opacity .5s, transform .07s; }
@@ -296,6 +300,7 @@ img.px.flip { transform: rotate(180deg); }
 .mini { display: grid; grid-template-columns: repeat(var(--c), 1fr); width: 48px; flex: none; border-radius: 3px; overflow: hidden; }
 .mini i { display: block; aspect-ratio: 1; }
 .mini i::after { content: none !important; }
+.mini i { background-image: none !important; }  /* 小さい地図はドット絵を使わず色だけ */
 .mapgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .mapcard { background: #0f1a2c; border: 2px solid transparent; border-radius: 12px; padding: 8px; color: var(--text); font-family: inherit; }
 .mapcard.on { border-color: var(--gold); }

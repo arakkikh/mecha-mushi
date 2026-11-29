@@ -246,7 +246,7 @@ const App = (() => {
       d.money += money;
       for (const id of items) Save.addItem(id);
       lines.push(`<div class="reward"><span>お金</span><b>💰 +${money}</b></div>`);
-      for (const id of items) lines.push(`<div class="reward"><span>入手</span><b>🎁 ${Save.item(id).name}</b></div>`);
+      for (const id of items) lines.push(`<div class="reward"><span>入手</span><b>${Art.item(id) || '🎁'} ${Save.item(id).name}</b></div>`);
       for (const id of cards) { Save.addCard(id); lines.push(`<div class="reward"><span>カード</span><b>${Save.getLabel({ card: id })}</b></div>`); }
     }
     for (const u of d.roster) {
@@ -425,10 +425,10 @@ const App = (() => {
         <div class="expbar"><i style="width:${u.lv >= Engine.MAX_LV ? 100 : u.exp}%"></i></div></div></div>
       <div class="card stats">${stat('HP', s.maxhp)}${stat('攻撃', s.atk)}${stat('防御', s.def)}${stat('移動', s.mov)}${stat('射程', rangeText(s))}${stat('命中', s.hit)}${stat('回避', s.avo)}${s.heal ? stat('回復', s.heal) : ''}${s.regen ? stat('自動回復', s.regen) : ''}</div>
       <div class="card"><h3>装備</h3>
-        <button class="slot" data-act="slot" data-arg="w"><span class="slot-k">武器</span><span class="grow"><b>${w.name}</b><br><small>${weaponLine(w)}</small></span><span class="chev">›</span></button>
+        <button class="slot" data-act="slot" data-arg="w"><span class="slot-k">武器</span>${Art.item(u.weapon)}<span class="grow"><b>${w.name}</b><br><small>${weaponLine(w)}</small></span><span class="chev">›</span></button>
         ${[0, 1].map(i => {
           const p = u.parts[i] ? PARTS[u.parts[i]] : null;
-          return `<button class="slot" data-act="slot" data-arg="${i}"><span class="slot-k">パーツ${i + 1}</span><span class="grow">${p ? `<b>${p.name}</b><br><small>${p.desc}</small>` : '<span class="muted">（空き）</span>'}</span><span class="chev">›</span></button>`;
+          return `<button class="slot" data-act="slot" data-arg="${i}"><span class="slot-k">パーツ${i + 1}</span>${p ? Art.item(u.parts[i]) : ''}<span class="grow">${p ? `<b>${p.name}</b><br><small>${p.desc}</small>` : '<span class="muted">（空き）</span>'}</span><span class="chev">›</span></button>`;
         }).join('')}
       </div>`;
     page(u.name, html, back, (a, arg) => {
@@ -462,7 +462,7 @@ const App = (() => {
       const w = WEAPONS[id];
       const cur = id === u.weapon;
       return `<button class="opt ${cur ? 'cur' : ''}" data-act="pick" data-arg="${id}" ${cur ? 'disabled' : ''}>
-        <div><b>${w.name}</b> ${cur ? '<small>（装備中）</small>' : Save.isDefaultWeapon(id) ? '<small>（標準）</small>' : `<small>×${Save.count(id)}</small>`}</div>
+        <div>${Art.item(id)}<b>${w.name}</b> ${cur ? '<small>（装備中）</small>' : Save.isDefaultWeapon(id) ? '<small>（標準）</small>' : `<small>×${Save.count(id)}</small>`}</div>
         <div class="muted">${weaponLine(w)}</div><div class="diff">${cur ? '' : diffText(u, { weapon: id })}</div></button>`;
     }).join('');
     modal(`<h3>武器を選ぶ</h3><div class="muted center">${c.name}は「${c.cats.map(k => CAT_NAMES[k]).join('・')}」武器を装備できます</div>
@@ -477,7 +477,7 @@ const App = (() => {
     const rows = ids.map(id => {
       const p = PARTS[id];
       const ch = { parts: u.parts.map((x, i) => (i === slot ? id : x)) };
-      return `<button class="opt" data-act="pick" data-arg="${id}"><div><b>${p.name}</b> <small>×${Save.count(id)}</small></div>
+      return `<button class="opt" data-act="pick" data-arg="${id}"><div>${Art.item(id)}<b>${p.name}</b> <small>×${Save.count(id)}</small></div>
         <div class="muted">${p.desc}</div><div class="diff">${diffText(u, ch)}</div></button>`;
     }).join('');
     modal(`<h3>パーツ${slot + 1}を選ぶ</h3>
@@ -636,7 +636,7 @@ const App = (() => {
       list = ids.map(id => {
         const it = src[id];
         const who = tab === 'weapon' ? Object.keys(CLASSES).filter(k => !CLASSES[k].enemyOnly && CLASSES[k].cats.includes(it.cat)).map(k => CLASSES[k].name.replace('型', '')).join('・') : '';
-        return `<div class="item"><div class="grow"><b>${it.name}</b> <small class="muted">所持${Save.count(id)}</small>
+        return `<div class="item">${Art.item(id)}<div class="grow"><b>${it.name}</b> <small class="muted">所持${Save.count(id)}</small>
           <div class="muted">${tab === 'weapon' ? weaponLine(it) : it.desc}</div>
           ${tab === 'weapon' ? `<div class="muted small">${it.desc}／装備：${who}</div>` : ''}</div>
           <button class="btn small gold" data-act="buy" data-arg="${id}" ${d.money < it.price ? 'disabled' : ''}>💰${it.price}</button></div>`;
@@ -652,7 +652,7 @@ const App = (() => {
       const ids = Object.keys(d.inv).filter(id => d.inv[id] > 0);
       list = ids.length ? ids.map(id => {
         const it = Save.item(id);
-        return `<div class="item"><div class="grow"><b>${it.name}</b> <small class="muted">×${d.inv[id]}</small><div class="muted">${it.kind === 'weapon' ? weaponLine(it) : it.desc}</div></div>
+        return `<div class="item">${Art.item(id)}<div class="grow"><b>${it.name}</b> <small class="muted">×${d.inv[id]}</small><div class="muted">${it.kind === 'weapon' ? weaponLine(it) : it.desc}</div></div>
           <button class="btn small" data-act="sell" data-arg="${id}">売る 💰${Save.sellPrice(id)}</button></div>`;
       }).join('') : '<div class="card muted center">売れるアイテムがありません<br><small>（装備中のものは外すと売れます）</small></div>';
     }

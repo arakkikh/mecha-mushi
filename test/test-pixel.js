@@ -18,6 +18,11 @@
       }
       if (k.startsWith('tile.')) ok(!s.px.join('').includes('.'), k + ' 地形は透明なし');
     }
+    // 全部そろっている
+    for (const k in CLASSES) ok(Pixel.has(`unit.${k}.player`) && Pixel.has(`unit.${k}.enemy`), '機体のドット絵 ' + k);
+    for (const k in TERRAIN) ok(Pixel.has('tile.' + k), '地形のドット絵 ' + k);
+    for (const k in WEAPONS) ok(Pixel.has('item.' + k), '武器のアイコン ' + k);
+    for (const k in PARTS) ok(Pixel.has('item.' + k), 'パーツのアイコン ' + k);
     // マスの大きさ：画素比3（iPhone）で 32ドットの整数倍になる
     window.devicePixelRatio = 3;
     for (const px of [33, 44, 47, 52, 60]) {

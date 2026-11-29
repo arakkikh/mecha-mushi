@@ -28,9 +28,10 @@ HTML / CSS / JavaScript のみ（ライブラリなし）。セーブはブラ�
 | `js/engine.js` | 戦闘ルール・ダメージ計算・敵AI（画面に依存しない） |
 | `js/save.js` | セーブ・装備・ショップ処理 |
 | `js/art.js` | ユニット・宝箱の絵（SVG。ドット絵がある機体はそちらを使う） |
-| `js/sprites.js` | ドット絵のデータ（32×32・16色パレット） |
+| `js/sprites.js` | ドット絵のデータ：機体・地形（32×32・16色パレット） |
+| `js/sprites-items.js` | ドット絵のデータ：装備アイテム |
 | `js/pixel.js` | ドット絵の表示（ぼやけない拡大・マスの大きさを整数倍にそろえる） |
-| `tools/sprites.html` | ドット絵の拡大確認とPNG書き出し |
+| `tools/sprites.html` | ドット絵の一覧・拡大確認とPNG書き出し |
 | `js/minigame.js` | 攻撃カードのミニゲーム |
 | `js/battle.js` | 戦闘画面の操作と演出 |
 | `js/main.js` | タイトル・ストーリー・フリーバトル・編成・ショップ画面 |
@@ -49,8 +50,11 @@ HTML / CSS / JavaScript のみ（ライブラリなし）。セーブはブラ�
   パーツの `mod`（能力値のほか `nopoison` `nopara` `endure` `expRate` `gold` `cardPow` `antiair` `move`）が使えます。
 - 敵の `ai`：`aggressive`（突撃）/ `hold`（待ち伏せ）/ `boss`（動かない）/ `thief`（宝箱どろぼう）。
 
-## ドット絵（試作中）
-- いまドット絵なのは **味方のカブト型** と **草地** だけ。ほかは今までの絵のまま。
-- 絵は `js/sprites.js` に1文字=1ドットで書く（32×32、色は `PALETTE` の16色だけ）。キー名は `unit.兵種.player` / `unit.兵種.enemy` / `tile.地形記号`。
+## ドット絵
+- 機体20種・地形12種・装備アイテム（武器46・パーツ35）のドット絵がある（宝箱は今までのSVGのまま）。
+- 絵は `js/sprites.js`（機体・地形）と `js/sprites-items.js`（装備）に1文字=1ドットで書く（32×32、色は `PALETTE` の16色だけ）。
+  キー名は `unit.兵種.player` / `tile.地形記号` / `item.武器やパーツのID`。
+- 敵の機体は味方の絵を表示するときに赤へ色替えする（`js/pixel.js` の `ENEMY_SWAP`）。敵だけ別の絵にしたいときは `unit.兵種.enemy` を足す。
 - 画像ファイルに差し替えるとき：PNGを `img/` に置き、その絵に `src: 'img/…png'` を書く（`px` は消してもよい）。
-- マスの大きさは「32ドット×整数倍」の実画素にそろえる（iPhoneなら 32/3px 刻み）。
+  色替えする敵は `…_enemy.png` を使う。`tools/sprites.html` で絵をタップすると PNG（等倍）を書き出せる。
+- マスの大きさは「32ドット×整数倍」の実画素にそろえる（iPhoneなら 32/3px 刻み）。装備アイコンは 32px（iPhoneで実画素の3倍）。

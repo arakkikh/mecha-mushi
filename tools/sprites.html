@@ -7,80 +7,108 @@
 <style>
   body { margin: 0; padding: 12px; background: #0d1420; color: #eef3fb; font-family: -apple-system, "Hiragino Sans", sans-serif; font-size: 14px; }
   h1 { font-size: 18px; margin: 0 0 8px; }
+  h2 { font-size: 15px; margin: 16px 0 6px; color: #9fb0c8; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
   button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid #31445f; background: #182335; color: #eef3fb; }
   button.on { background: #3d8bff; border-color: #3d8bff; }
-  .pal { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+  .pal { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
   .sw { width: 34px; text-align: center; font-size: 11px; color: #9fb0c8; }
   .sw i { display: block; width: 34px; height: 24px; border-radius: 4px; border: 1px solid #000; }
-  .item { background: #182335; border-radius: 12px; padding: 10px; margin-bottom: 12px; overflow-x: auto; }
-  .item b { display: block; margin-bottom: 6px; }
-  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-  canvas { display: block; image-rendering: pixelated; background: repeating-conic-gradient(#26324a 0 25%, #1b2538 0 50%) 0 0 / 16px 16px; }
-  small { color: #9fb0c8; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cell { background: #182335; border-radius: 10px; padding: 6px; text-align: center; }
+  .cell small { display: block; color: #9fb0c8; font-size: 10px; margin-top: 3px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell canvas { cursor: pointer; }
+  .wide { overflow-x: auto; }
+  canvas { display: block; margin: 0 auto; image-rendering: pixelated; background: repeating-conic-gradient(#26324a 0 25%, #1b2538 0 50%) 0 0 / 16px 16px; }
+  p small { color: #9fb0c8; }
 </style>
 </head>
 <body>
 <h1>ドット絵チェック</h1>
 <div class="bar"><span>拡大：</span><span id="scales"></span></div>
 <div class="pal" id="pal"></div>
-<div class="item"><b>組み合わせ（草地3×3の上に機体）</b><canvas id="demo"></canvas></div>
+<p><small>絵をタップすると PNG（等倍）を書き出します。絵を描くアプリで直して img/ に置き、js/sprites.js のその絵に src を書くと差し替わります（敵の色替えは「名前_enemy.png」）。</small></p>
+<h2>組み合わせ（全地形の上に機体）</h2><div class="wide" id="demo"></div>
 <div id="list"></div>
-<p><small>「PNG（等倍）」で書き出した画像を絵を描くアプリで直し、img/ に置いて js/sprites.js の src に書くと差し替わります。</small></p>
 
+<script src="../js/data.js"></script>
 <script src="../js/sprites.js"></script>
+<script src="../js/sprites-items.js"></script>
 <script src="../js/pixel.js"></script>
 <script>
 'use strict';
-let scale = 4;
+let scale = 2;
 const $ = id => document.getElementById(id);
+const S = Pixel.SIZE;
 
 // 拡大は整数倍のみ。canvas は補間なしで描く
-function blit(cv, src, n, dx, dy) {
+function sized(w, h, n) {
+  const r = window.devicePixelRatio || 1;
+  const cv = document.createElement('canvas');
+  cv.width = w * n * r; cv.height = h * n * r;
+  // 画面の画素比で割って、実画素で n 倍に見えるように
+  cv.style.width = (w * n) + 'px'; cv.style.height = (h * n) + 'px';
   const ctx = cv.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(src, (dx || 0) * n, (dy || 0) * n, src.width * n, src.height * n);
-}
-function sized(w, h, n) {
-  const cv = document.createElement('canvas');
-  cv.width = w * n; cv.height = h * n;
-  // 画面の画素比で割って、実画素で整数倍になるように表示
-  const r = window.devicePixelRatio || 1;
-  cv.style.width = (w * n / r) + 'px'; cv.style.height = (h * n / r) + 'px';
   return cv;
 }
-function save(key, n) {
+function blit(cv, src, n, dx, dy) {
+  const r = window.devicePixelRatio || 1, ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, (dx || 0) * n * r, (dy || 0) * n * r, src.width * n * r, src.height * n * r);
+}
+function save(key) {
   const a = document.createElement('a');
-  a.href = Pixel.draw(key, n).toDataURL('image/png');
-  a.download = key.replace(/\./g, '_') + (n > 1 ? `_x${n}` : '') + '.png';
+  a.href = Pixel.draw(key, 1).toDataURL('image/png');
+  a.download = key.replace(/^(unit|tile|item)\./, '').replace(/\.player$/, '').replace(/\.enemy$/, '_enemy').replace(/\./g, '_') + '.png';
   a.click();
 }
+function label(key) {
+  const k = key.split('.');
+  if (k[0] === 'unit') return (CLASSES[k[1]] ? CLASSES[k[1]].name : k[1]) + (k[2] === 'enemy' ? '（敵）' : '');
+  if (k[0] === 'tile') return TERRAIN[k[1]] ? TERRAIN[k[1]].name : k[1];
+  if (k[0] === 'item') { const it = WEAPONS[k[1]] || PARTS[k[1]]; return it ? it.name : k[1]; }
+  return key;
+}
+function section(title, keys, n) {
+  const h = document.createElement('h2'); h.textContent = `${title}（${keys.length}）`;
+  const g = document.createElement('div'); g.className = 'grid';
+  for (const key of keys) {
+    const src = Pixel.draw(key, 1);
+    const box = document.createElement('div'); box.className = 'cell';
+    if (src) { const cv = sized(S, S, n); blit(cv, src, n); cv.onclick = () => save(key); box.appendChild(cv); }
+    box.insertAdjacentHTML('beforeend', `<small>${label(key)}</small>`);
+    g.appendChild(box);
+  }
+  $('list').append(h, g);
+}
 function render() {
-  const r = window.devicePixelRatio || 1;
-  const n = scale * r;   // 画面上で scale 倍に見える実画素
-  $('scales').innerHTML = [1, 2, 3, 4, 6, 8].map(s => `<button data-s="${s}" class="${s === scale ? 'on' : ''}">${s}倍</button>`).join(' ');
+  $('scales').innerHTML = [1, 2, 3, 4, 6].map(s => `<button data-s="${s}" class="${s === scale ? 'on' : ''}">${s}倍</button>`).join(' ');
   $('pal').innerHTML = Object.entries(PALETTE).map(([k, c]) => `<div class="sw"><i style="background:${c}"></i>${k}</div>`).join('');
+  const keys = Object.keys(SPRITES);
+  const units = keys.filter(k => k.startsWith('unit.'));
+  const tiles = keys.filter(k => k.startsWith('tile.'));
+  const items = keys.filter(k => k.startsWith('item.'));
 
-  const demo = $('demo'), S = Pixel.SIZE;
-  const d2 = sized(S * 3, S * 3, n);
-  demo.replaceWith(d2); d2.id = 'demo';
-  const g = Pixel.draw('tile.G', 1), u = Pixel.draw('unit.kabuto.player', 1);
-  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) blit(d2, g, n, x * S, y * S);
-  blit(d2, u, n, S, S);
+  // 組み合わせ：地形を横に並べ、1段目に味方、2段目に敵
+  const cols = tiles.length;
+  const demo = sized(S * cols, S * 2, scale);
+  tiles.forEach((t, i) => {
+    blit(demo, Pixel.draw(t, 1), scale, i * S, 0); blit(demo, Pixel.draw(t, 1), scale, i * S, S);
+    const u = units[i % units.length].replace('.player', '');
+    blit(demo, Pixel.draw(u + '.player', 1), scale, i * S, 0);
+    const e = units[(i + 7) % units.length].replace('.player', '.enemy');
+    blit(demo, Pixel.draw(e, 1), scale, i * S, S);
+  });
+  $('demo').innerHTML = ''; $('demo').appendChild(demo);
 
   $('list').innerHTML = '';
-  for (const key of Object.keys(SPRITES)) {
-    const src = Pixel.draw(key, 1);
-    const box = document.createElement('div');
-    box.className = 'item';
-    box.innerHTML = `<b>${key} <small>${SPRITES[key].src ? '（ファイル：' + SPRITES[key].src + '）' : ''}</small></b><div class="row"></div>`;
-    const row = box.querySelector('.row');
-    const cv = sized(src.width, src.height, n); blit(cv, src, n);
-    row.appendChild(cv);
-    const b1 = document.createElement('button'); b1.textContent = 'PNG（等倍）'; b1.onclick = () => save(key, 1);
-    const b2 = document.createElement('button'); b2.textContent = `PNG（${scale}倍）`; b2.onclick = () => save(key, scale);
-    row.append(b1, b2);
-    $('list').appendChild(box);
+  section('機体（味方）', units, scale);
+  section('機体（敵・色替え）', units.map(k => k.replace('.player', '.enemy')), scale);
+  section('地形', tiles, scale);
+  if (items.length) {
+    section('武器', items.filter(k => WEAPONS[k.slice(5)]), scale);
+    section('パーツ', items.filter(k => PARTS[k.slice(5)]), scale);
   }
 }
 $('scales').onclick = e => { const s = e.target.dataset.s; if (s) { scale = +s; render(); } };

@@ -269,5 +269,10 @@ const Art = (() => {
       <rect x="28" y="27" width="8" height="10" rx="2" fill="#ffd34d" stroke="#7a5600" stroke-width="1.5"/>
       <circle cx="32" cy="32" r="1.6" fill="#5a2f0c"/></svg>`;
   }
-  return { svg, icon, chest };
+  // 装備アイテムのアイコン（ドット絵が無ければ空）
+  function item(id) {
+    const k = 'item.' + id;
+    return typeof Pixel !== 'undefined' && Pixel.has(k) ? `<span class="iicon">${Pixel.img(k)}</span>` : '';
+  }
+  return { svg, icon, chest, item };
 })();
