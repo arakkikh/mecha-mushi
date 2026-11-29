@@ -84,7 +84,7 @@ const App = (() => {
       <div class="tlinks"><button data-act="help">あそびかた</button><span>｜</span><button data-act="reset">データを消す</button></div>`;
     // 起動して最初の1回は「タップしてスタート」。iOS はこのタップの中でないと音を出せないので、ここで音を有効にする
     if (!started) {
-      $('titleMenu').innerHTML = `<button class="tbtn main start" data-act="start"><span class="tl"><b>タップしてスタート</b><small>音が出ます（設定で音量を変えられます）</small></span><span class="tgo">▶</span></button>`;
+      $('titleMenu').innerHTML = `<button class="tbtn main start" data-act="start"><span class="tl"><b>タップしてスタート</b><small>音が出ます（鳴らないときはマナーモードを確認）</small></span><span class="tgo">▶</span></button>`;
     }
     $('titleMenu').onclick = e => {
       const btn = e.target.closest('[data-act]');
@@ -661,6 +661,7 @@ const App = (() => {
       ${vol('bgm', 'BGMの音量')}${vol('sfx', '効果音の音量')}
       <div class="setrow"><div class="grow"><b>攻撃カードのミニゲーム</b><div class="muted">オフにすると威力はいつも1.0倍</div></div>
       <button class="btn small ${st.minigame ? 'green' : 'gray'}" data-act="mg">${st.minigame ? 'オン' : 'オフ'}</button></div>
+      <div class="muted center small">iPhone はマナーモード（消音スイッチ）がオンだと音が出ません</div>
       <div class="muted center small">版 ${typeof Updater !== 'undefined' && Updater.VERSION ? Updater.VERSION : '—'}</div>
       <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, act => {
       if (act === 'mg') { st.minigame = !st.minigame; Save.write(); settings(back); }

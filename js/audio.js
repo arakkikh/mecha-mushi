@@ -63,7 +63,10 @@ const Sound = (() => {
       if (document.hidden) ctx.suspend();
       else if (unlocked) ctx.resume();
     });
-    // 戻ったときに resume が効かなかった（iOS）場合は、次のタップで再開
+    // ページが前面に戻ったとき（Safari のタブの切りかえ・ホーム画面のアプリの再開）も再開を試す
+    window.addEventListener('pageshow', () => { if (ctx && unlocked && !document.hidden) ctx.resume(); });
+    window.addEventListener('focus', () => { if (ctx && unlocked && !document.hidden && ctx.state !== 'running') ctx.resume(); });
+    // 戻ったときに resume が効かなかった（iOS・電話などで中断された後）場合は、次のタップで再開
     document.addEventListener('pointerdown', () => { if (ctx && unlocked && ctx.state !== 'running' && !document.hidden) ctx.resume(); }, true);
   }
 
