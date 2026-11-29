@@ -593,3 +593,6 @@ img.px.flip { transform: rotate(180deg); }
 /* タブ：アイコンと文字を1行に（「パー／ツ」のように折り返さない） */
 .tab { white-space: nowrap; display: flex; align-items: center; justify-content: center; padding: 10px 4px; min-width: 0; }
 .tab .pxi { margin: 0 4px 0 0; }
+
+/* 日本語の改行ルールを厳しめに：「ー」「ッ」「ょ」などを行の頭に置かない */
+html { line-break: strict; }
