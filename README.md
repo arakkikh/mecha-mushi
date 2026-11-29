@@ -19,10 +19,11 @@ HTML / CSS / JavaScript のみ（ライブラリなし）。セーブはブラ�
 - iOS は最初のタップまで音を出せないので、起動するとタイトルに「タップしてスタート」が出て、押すと音が有効になる。
 - アプリを切りかえたり画面を消したりすると音を止め、戻ると再開する。
 - 設定画面で BGM・効果音の音量（0〜100%）とミュート。localStorage の `mecha-mushi-audio` に保存（セーブデータとは別）。
+- BGM：`js/music.js` の楽譜を `js/audio.js` の Music が鳴らす（1小節16マス・パートを form の順にループ）。戦闘は自軍ターン「出撃！メカムシ隊」・敵ターン「ガラクタ軍団の影」。
 - 効果音：移動・攻撃（武器の種類ごとに9種）・命中・大ダメージ・回避・撃破・回復・宝箱・カード・ミニゲームの成功と失敗・レベルアップ・能力アップとダウン・ボタンのタップ。
 
 ## 更新を公開するとき（版の番号）
-- `index.html` の `<meta name="app-version" content="px13">` が版の番号。見た目やコードを変えたら番号を上げ、読み込むファイルの `?v=` も全部同じ番号にする（`index.html` と `tools/sprites.html`）。ずれていると `test/test-update.js` が知らせる。
+- `index.html` の `<meta name="app-version" content="px14">` が版の番号。見た目やコードを変えたら番号を上げ、読み込むファイルの `?v=` も全部同じ番号にする（`index.html` と `tools/sprites.html`）。ずれていると `test/test-update.js` が知らせる。
 - ホーム画面のアイコンから開いたアプリは、開いたときと裏から戻ったときに最新の版の番号を確かめ（`js/update.js`）、新しければ `?v=番号` を付けて自動で開き直す。セーブデータ（localStorage）と公開URLはそのまま。戦闘中は切りかえず、戦闘から出たときに切りかえる。設定画面に今の版の番号が出る。
 - Service Worker や manifest は使っていない。
 
@@ -45,7 +46,8 @@ HTML / CSS / JavaScript のみ（ライブラリなし）。セーブはブラ�
 | `js/sprites-cards.js` | ドット絵のデータ：カード・カードの種類・パック |
 | `js/pixel.js` | ドット絵の表示（ぼやけない拡大・マスの大きさを整数倍にそろえる） |
 | `tools/sprites.html` | ドット絵の一覧・拡大確認とPNG書き出し |
-| `js/audio.js` | 音の仕組み（Web Audio API）・効果音・音量設定 |
+| `js/audio.js` | 音の仕組み（Web Audio API）・効果音・音量設定・曲のシーケンサー |
+| `js/music.js` | 曲データ（すべてオリジナル曲。書き方はファイルの先頭に説明） |
 | `js/minigame.js` | 攻撃カードのミニゲーム |
 | `js/battle.js` | 戦闘画面の操作と演出 |
 | `js/main.js` | タイトル・ストーリー・フリーバトル・編成・ショップ画面 |

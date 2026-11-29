@@ -27,3 +27,33 @@
     print(fails === 0 ? 'ALL OK' : `FAILED: ${fails}`);
   } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
 })();
+// 曲データのテスト（音の書き方・長さ・ループの秒数）
+(async () => {
+  try {
+    for (const id in SONGS) {
+      const s = SONGS[id];
+      for (const k in s.parts) {
+        const p = s.parts[k];
+        for (const tk in p) {
+          if (tk === 'bars') continue;
+          ok(p[tk].length === p.bars, `${id} ${k} ${tk} は ${p.bars} 小節`);
+          for (const line of p[tk]) {
+            if (tk === 'drum') { for (const dk in line) ok(line[dk].length === 16 && Music.DRUM[dk], `${id} ${k} ドラム ${dk} は16マス`); continue; }
+            const toks = line.trim().split(/\s+/);
+            ok(toks.length === 16, `${id} ${k} ${tk} 1小節16マス: ${line}`);
+            for (const t of toks) if (t !== '-' && t !== '.') for (const n of t.split('+')) { let okN = true; try { Music.midi(n); } catch (e) { okN = false; } ok(okN, `${id} 音の書き方 ${n}`); }
+          }
+          const inst = (s.inst && s.inst[tk]) || tk;
+          if (tk !== 'drum') ok(Music.INST[inst], `${id} 楽器がある ${inst}`);
+        }
+      }
+      for (const f of s.form) ok(s.parts[typeof f === 'string' ? f : f.p], `${id} form のパートがある`);
+      const sec = Music.seconds(id);
+      if (s.jingle) ok(sec >= 1 && sec <= 8, `${id} ジングルは数秒 ${sec.toFixed(1)}秒`);
+      else ok(sec >= 30 && sec <= 60, `${id} ループは30〜60秒 ${sec.toFixed(1)}秒`);
+    }
+    ok(SONGS.battle_player && SONGS.battle_enemy, '自軍ターン・敵ターンの曲がある');
+    Music.play('battle_player'); Music.stop();   // 音の仕組みが無くても止まらない
+    print(fails === 0 ? 'ALL OK（曲）' : `FAILED: ${fails}`);
+  } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
+})();

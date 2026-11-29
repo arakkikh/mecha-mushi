@@ -184,3 +184,181 @@ const Sound = (() => {
     _parts: { tone, noise, N },
   };
 })();
+
+// ===== 曲のシーケンサー（曲データは js/music.js） =====
+// 1小節＝16マス（16分音符）。曲データを「何マス目に・どの楽器で・どの音を・何マス分」の一覧に直してから、
+// 少し先（0.15秒）までを前もって予約していく。最後のマスの次は頭に戻るので、つなぎ目なくループする。
+const Music = (() => {
+  const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  // 'F#4' → MIDIの音番号
+  function midi(tok) {
+    const m = /^([A-G])(#|b)?(-?\d)$/.exec(tok);
+    if (!m) throw new Error('音の書き方が違う: ' + tok);
+    return 12 * (Number(m[3]) + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+  }
+  const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+
+  // ---------- 楽器（ac=音の場, out=出口, t=開始時刻, d=長さ秒, n=音番号, v=強さ） ----------
+  function env(ac, t, d, peak, a, r) {
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.setValueAtTime(peak, Math.max(t + a, t + d - r));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.001);
+    return g;
+  }
+  function osc(ac, type, f, t, d) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.start(t); o.stop(t + d + 0.05); return o; }
+  function lp(ac, f, q) { const x = ac.createBiquadFilter(); x.type = 'lowpass'; x.frequency.value = f; x.Q.value = q || 0.7; return x; }
+  let noiseBuf = null;
+  function noiseSrc(ac, t, d) {
+    if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) {
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const x = noiseBuf.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+    }
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(t, Math.random() * 0.5); s.stop(t + d + 0.05); return s;
+  }
+  function vibrato(ac, o, t, d, depth) {
+    if (d < 0.25) return;
+    const l = ac.createOscillator(), g = ac.createGain();
+    l.frequency.value = 5.5; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(depth, t + 0.2);
+    l.connect(g); g.connect(o.frequency); l.start(t); l.stop(t + d + 0.05);
+  }
+  const INST = {
+    // 主旋律：明るい矩形波（少しビブラート）
+    lead: (ac, out, t, d, n, v) => { const o = osc(ac, 'square', hz(n), t, d), f = lp(ac, 3800), g = env(ac, t, d, 0.19 * v, 0.006, 0.05); vibrato(ac, o, t, d, hz(n) * 0.006); o.connect(f); f.connect(g); g.connect(out); },
+    // 主旋律：太いのこぎり波（緊張感・重い曲）
+    leadsaw: (ac, out, t, d, n, v) => { const o = osc(ac, 'sawtooth', hz(n), t, d), o2 = osc(ac, 'sawtooth', hz(n) * 1.004, t, d), f = lp(ac, 2600, 2), g = env(ac, t, d, 0.16 * v, 0.008, 0.06); vibrato(ac, o, t, d, hz(n) * 0.006); o.connect(f); o2.connect(f); f.connect(g); g.connect(out); },
+    // ハモり：やわらかい三角波
+    harm: (ac, out, t, d, n, v) => { const o = osc(ac, 'triangle', hz(n), t, d), g = env(ac, t, d, 0.12 * v, 0.01, 0.06); o.connect(g); g.connect(out); },
+    // ベース：はじくようなのこぎり波＋低い正弦波
+    bass: (ac, out, t, d, n, v) => {
+      const o = osc(ac, 'sawtooth', hz(n), t, d), s = osc(ac, 'sine', hz(n), t, d), f = ac.createBiquadFilter();
+      f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(1600, t); f.frequency.exponentialRampToValueAtTime(320, t + Math.min(d, 0.18));
+      const g = env(ac, t, d, 0.14 * v, 0.004, 0.03), gs = env(ac, t, d, 0.13 * v, 0.004, 0.03);
+      o.connect(f); f.connect(g); g.connect(out); s.connect(gs); gs.connect(out);
+    },
+    // 分散和音：短くはじく矩形波
+    arp: (ac, out, t, d, n, v) => { const o = osc(ac, 'square', hz(n), t, Math.min(d, 0.09)), f = lp(ac, 3000), g = env(ac, t, Math.min(d, 0.09), 0.045 * v, 0.003, 0.05); o.connect(f); f.connect(g); g.connect(out); },
+    // 和音のパッド：ゆっくり立ち上がる三角波
+    pad: (ac, out, t, d, n, v) => { const o = osc(ac, 'triangle', hz(n), t, d), o2 = osc(ac, 'sawtooth', hz(n) * 1.003, t, d), f = lp(ac, 1400), g = env(ac, t, d, 0.035 * v, Math.min(0.15, d / 3), 0.15); o.connect(g); o2.connect(f); f.connect(g); g.connect(out); },
+    // 鐘のような音（タイトルなど）
+    bell: (ac, out, t, d, n, v) => { const o = osc(ac, 'sine', hz(n), t, d), o2 = osc(ac, 'sine', hz(n) * 3.01, t, d), g = env(ac, t, d, 0.09 * v, 0.003, d * 0.9), g2 = env(ac, t, d * 0.5, 0.03 * v, 0.003, d * 0.4); o.connect(g); o2.connect(g2); g.connect(out); g2.connect(out); },
+  };
+  const DRUM = {
+    k: (ac, out, t) => { const o = osc(ac, 'sine', 150, t, 0.2); o.frequency.exponentialRampToValueAtTime(42, t + 0.16); const g = env(ac, t, 0.2, 0.45, 0.002, 0.15); o.connect(g); g.connect(out); },
+    s: (ac, out, t) => {
+      const n = noiseSrc(ac, t, 0.14), f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.8;
+      const g = env(ac, t, 0.14, 0.26, 0.002, 0.12); n.connect(f); f.connect(g); g.connect(out);
+      const o = osc(ac, 'triangle', 190, t, 0.08), g2 = env(ac, t, 0.08, 0.16, 0.002, 0.07); o.connect(g2); g2.connect(out);
+    },
+    h: (ac, out, t) => { const n = noiseSrc(ac, t, 0.035), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7500; const g = env(ac, t, 0.035, 0.09, 0.001, 0.03); n.connect(f); f.connect(g); g.connect(out); },
+    o: (ac, out, t) => { const n = noiseSrc(ac, t, 0.16), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; const g = env(ac, t, 0.16, 0.08, 0.002, 0.14); n.connect(f); f.connect(g); g.connect(out); },
+    c: (ac, out, t) => { const n = noiseSrc(ac, t, 1.1), f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4500; const g = env(ac, t, 1.1, 0.12, 0.002, 1.05); n.connect(f); f.connect(g); g.connect(out); },
+    t: (ac, out, t) => { const o = osc(ac, 'sine', 210, t, 0.16); o.frequency.exponentialRampToValueAtTime(110, t + 0.15); const g = env(ac, t, 0.16, 0.35, 0.002, 0.14); o.connect(g); g.connect(out); },
+    l: (ac, out, t) => { const o = osc(ac, 'sine', 140, t, 0.2); o.frequency.exponentialRampToValueAtTime(75, t + 0.18); const g = env(ac, t, 0.2, 0.38, 0.002, 0.17); o.connect(g); g.connect(out); },
+  };
+
+  // ---------- 曲データ → 音の一覧 ----------
+  const cache = {};
+  function compile(id) {
+    if (cache[id]) return cache[id];
+    const song = SONGS[id];
+    if (!song) throw new Error('曲がない: ' + id);
+    const ev = [];      // { step, inst, n, len, v } / { step, drum }
+    let bar = 0;
+    for (const item of song.form) {
+      const ref = typeof item === 'string' ? { p: item, tr: 0 } : item;
+      const part = song.parts[ref.p];
+      if (!part) throw new Error(`${id}：パート ${ref.p} がない`);
+      const bars = part.bars;
+      for (const tk in part) {
+        if (tk === 'bars') continue;
+        const lines = part[tk];
+        if (tk === 'drum') {
+          lines.forEach((row, i) => { for (const dk in row) for (let s = 0; s < 16; s++) if (row[dk][s] === 'x') ev.push({ step: (bar + i) * 16 + s, drum: dk }); });
+          continue;
+        }
+        const inst = (song.inst && song.inst[tk]) || tk;
+        lines.forEach((line, i) => {
+          const toks = line.trim().split(/\s+/);
+          let last = null;
+          toks.forEach((tok, s) => {
+            if (tok === '-') { if (last) last.len++; return; }
+            last = null;
+            if (tok === '.') return;
+            for (const nt of tok.split('+')) {   // 'C4+E4' は同時に鳴らす
+              const e = { step: (bar + i) * 16 + s, inst, n: midi(nt) + (ref.tr || 0), len: 1, v: 1 };
+              ev.push(e); last = e;
+            }
+          });
+        });
+      }
+      bar += bars;
+    }
+    ev.sort((a, b) => a.step - b.step);
+    const total = bar * 16;
+    // マスごとの一覧にしておく（予約のときに速く引けるように）
+    const bySt = Array.from({ length: total }, () => []);
+    for (const e of ev) bySt[e.step % total].push(e);
+    // 同時に鳴らした音（'+'）の長さをそろえる
+    return (cache[id] = { id, song, total, bySt, spb: 60 / song.bpm / 4 });
+  }
+  const seconds = id => { const c = compile(id); return c.total * c.spb; };
+
+  function scheduleStep(ac, out, c, step, t) {
+    for (const e of c.bySt[step]) {
+      try {
+        if (e.drum) DRUM[e.drum](ac, out, t);
+        else INST[e.inst](ac, out, t, e.len * c.spb * 0.95, e.n, e.v);
+      } catch (err) { /* 1音の失敗で曲を止めない */ }
+    }
+  }
+
+  // ---------- 再生 ----------
+  let cur = null, timer = null, wanted = null;
+  function tick() {
+    const ac = Sound.ctx;
+    if (!cur || !ac) return;
+    if (ac.state !== 'running') return;              // 止まっている間は予約しない（戻ったら続きから）
+    if (cur.next < ac.currentTime - 0.3) cur.next = ac.currentTime + 0.05;   // 大きく遅れたら今から
+    while (cur.next < ac.currentTime + 0.15) {
+      scheduleStep(ac, cur.gain, cur.c, cur.step, cur.next);
+      cur.step = (cur.step + 1) % cur.c.total;
+      cur.next += cur.c.spb;
+    }
+  }
+  function play(id) {
+    wanted = id;
+    if (cur && cur.id === id) return;
+    stop();
+    const ac = Sound.ctx;
+    if (!ac || !Sound.unlocked || typeof SONGS === 'undefined' || !SONGS[id]) return;   // 音が有効になったら鳴らす
+    const g = ac.createGain(); g.gain.value = 1; g.connect(Sound.bgmBus);
+    cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.08, gain: g };
+    if (!timer) timer = setInterval(tick, 25);
+    tick();
+  }
+  function stop(fade) {
+    wanted = null;
+    if (!cur) return;
+    const ac = Sound.ctx, g = cur.gain;
+    try { g.gain.setTargetAtTime(0, ac.currentTime, (fade || 0.25) / 4); setTimeout(() => g.disconnect(), ((fade || 0.25) + 0.3) * 1000); } catch (e) { /* 止めるだけ */ }
+    cur = null;
+  }
+  // 音が有効になったとき（タップしてスタート）に、待っていた曲を鳴らす
+  function resumeWanted() { if (wanted && !cur) { const w = wanted; wanted = null; play(w); } }
+
+  // 点検用：曲を最初から seconds 秒ぶん作って大きさを返す
+  // only を渡すと、その楽器（'lead' 'bass' 'drum' など）だけ鳴らす（音の釣り合いを調べる用）
+  function measureSong(id, sec, only) {
+    const c = compile(id);
+    const cc = only ? Object.assign({}, c, { bySt: c.bySt.map(list => list.filter(e => (e.drum ? 'drum' : e.inst) === only || (only === 'lead' && e.inst === 'leadsaw'))) }) : c;
+    return Sound.measure(ac => {
+      const out = Sound.bgmBus;
+      let t = 0.02, step = 0;
+      while (t < sec) { scheduleStep(ac, out, cc, step, t); step = (step + 1) % cc.total; t += cc.spb; }
+    }, sec + 1.5);
+  }
+
+  return { play, stop, resumeWanted, compile, seconds, measureSong, midi, get current() { return cur ? cur.id : null; }, INST, DRUM };
+})();

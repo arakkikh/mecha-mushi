@@ -28,6 +28,7 @@ const BattleUI = (() => {
     hideSheet();
     $('goalBar').innerHTML = `🎯 ${E.goalText(b.goal)}`;
     banner(`🎯 ${E.goalText(b.goal, true)}`, 'player');
+    Music.play('battle_player');
     ensureVisible(b.units[0].x, b.units[0].y, true);
     return b;
   }
@@ -691,6 +692,7 @@ const BattleUI = (() => {
     updateTop();
     renderUnits();
     banner('敵フェイズ', 'enemy');
+    Music.play('battle_enemy');
     await wait(900);
     if (ev.length) await playEvents(ev);
     const spawned = E.spawnWaves(b);
@@ -738,6 +740,7 @@ const BattleUI = (() => {
     updateTop();
     renderUnits();
     banner('自軍フェイズ', 'player');
+    Music.play('battle_player');
     if (ev.length) await playEvents(ev);
     if (await checkEnd()) return; // 防衛ステージの勝利など
     showInfo(null);
@@ -754,6 +757,7 @@ const BattleUI = (() => {
     const r = E.result(b);
     if (!r) return false;
     mode = 'over';
+    Music.stop(0.6);
     await wait(500);
     banner(r === 'win' ? '勝利！' : '敗北…', r === 'win' ? 'player' : 'enemy');
     await wait(1300);

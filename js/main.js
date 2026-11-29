@@ -16,6 +16,8 @@ const App = (() => {
     $(id).classList.add('active');
     // 新しい版が出ていたら、戦闘以外の画面に移ったときに切りかえる（js/update.js）
     if (typeof Updater !== 'undefined') Updater.onScreen(id);
+    // 戦闘以外の画面では戦闘曲を止める
+    if (id !== 'scr-battle' && typeof Music !== 'undefined' && /^battle/.test(Music.current || '')) Music.stop();
   }
 
   function modal(html, onAct) {
@@ -85,7 +87,7 @@ const App = (() => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
       const a = btn.dataset.act;
-      if (a === 'start') { started = true; Sound.unlock(); Sound.sfx('tap'); title(); }
+      if (a === 'start') { started = true; Sound.unlock(); Sound.sfx('tap'); Music.resumeWanted(); title(); }
       else if (a === 'story') storyList();
       else if (a === 'free') freeBattle();
       else if (a === 'wild') wildList();
