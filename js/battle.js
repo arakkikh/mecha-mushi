@@ -295,6 +295,7 @@ const BattleUI = (() => {
     const el = unitEls.get(u.uid);
     for (let i = 1; i < path.length; i++) {
       placeEl(el, path[i].x, path[i].y);
+      Sound.sfx('move');
       await wait(SPEED.step);
     }
     if (path.length) { u.x = path[path.length - 1].x; u.y = path[path.length - 1].y; }
@@ -463,9 +464,11 @@ const BattleUI = (() => {
     if (ev.side === 'player') {
       if (opts.onChest) opts.onChest(ev);
       popText(u, '宝箱!', 'lvup');
+      Sound.sfx('chest');
       toast(`宝箱を開けた！ ${Save.getLabel(ev.get)} を手に入れた`, 2000);
     } else {
       popText(u, '取られた!', 'kill');
+      Sound.sfx('debuff');
       toast('敵に宝箱を取られてしまった…', 1800);
     }
     await wait(650);
@@ -510,22 +513,26 @@ const BattleUI = (() => {
     ael.style.setProperty('--lx', dx * 30 + '%');
     ael.style.setProperty('--ly', dy * 30 + '%');
     ael.classList.remove('lunge'); void ael.offsetWidth; ael.classList.add('lunge');
+    Sound.sfx(Sound.attackSfx(a.weapon));   // 攻撃の音（武器の種類ごと）
     if (Math.abs(a.x - d.x) + Math.abs(a.y - d.y) > 1) shot(a, d);
     await wait(180);
     if (ev.hit) {
       const body = del.querySelector('.ubody');
       body.classList.remove('shake', 'flash'); void body.offsetWidth; body.classList.add('shake', 'flash');
       popText(d, '-' + ev.dmg, 'dmg');
+      Sound.sfx(ev.dmg >= 10 ? 'bighit' : 'hit');
       if (ev.dmg >= 10) $('boardWrap').classList.add('quake');
       updateHp(d);
     } else {
       popText(d, 'MISS', 'miss');
+      Sound.sfx('miss');
     }
     await wait(SPEED.pause + 150);
     $('boardWrap').classList.remove('quake');
     ael.classList.remove('lunge');
     if (ev.killed) {
       del.classList.add('dying');
+      Sound.sfx('kill');
       popText(d, '撃破!', 'kill');
       await wait(500);
       del.classList.add('dead');
@@ -536,6 +543,7 @@ const BattleUI = (() => {
     const u = E.byUid(b, ev.uid), c = CARDS[ev.id];
     const p = document.createElement('div');
     p.className = 'cardfx k-' + c.kind;
+    Sound.sfx('card');
     p.innerHTML = `<span>${Art.card(ev.id, true)}</span><b>${c.name}</b>${ev.mult !== 1 ? `<small>×${ev.mult.toFixed(1)}</small>` : ''}`;
     p.style.left = `calc(${u.x + 0.5} * var(--cell))`;
     p.style.top = `calc(${u.y} * var(--cell))`;
@@ -557,7 +565,7 @@ const BattleUI = (() => {
   async function animStatus(ev) {
     const t = E.byUid(b, ev.def);
     if (!t) return;
-    if (ev.kind === 'buff') popText(t, `${BUFF_NAMES[ev.k]}${ev.v > 0 ? '+' : ''}${ev.v}`, ev.v > 0 ? 'lvup' : 'kill');
+    if (ev.kind === 'buff') { popText(t, `${BUFF_NAMES[ev.k]}${ev.v > 0 ? '+' : ''}${ev.v}`, ev.v > 0 ? 'lvup' : 'kill'); Sound.sfx(ev.v > 0 ? 'buff' : 'debuff'); }
     else if (ev.kind === 'status') popText(t, STATUS_TEXT[ev.s], 'kill');
     else if (ev.kind === 'resist') popText(t, '効かない!', 'miss');
     else if (ev.kind === 'endure') popText(t, 'ふんばった!', 'lvup');
@@ -586,6 +594,7 @@ const BattleUI = (() => {
   async function animHeal(ev) {
     const t = E.byUid(b, ev.def);
     popText(t, '+' + ev.amount, 'healnum');
+    Sound.sfx('heal');
     const body = unitEls.get(t.uid).querySelector('.ubody');
     body.classList.remove('glow'); void body.offsetWidth; body.classList.add('glow');
     updateHp(t);
@@ -595,6 +604,7 @@ const BattleUI = (() => {
   async function animLevelUp(ev) {
     const u = E.byUid(b, ev.uid);
     popText(u, 'LEVEL UP!', 'lvup');
+    Sound.sfx('levelup');
     updateHp(u);
     const up = ev.info.up;
     toast(`${u.name} が Lv${ev.info.lv} に！ HP+${up.hp} 攻撃+${up.atk} 防御+${up.def}`, 2200);

@@ -36,6 +36,7 @@ const MiniGame = (() => {
         g.scores.push(res.s);
         if (dots[g.round]) dots[g.round].className = res.cls;
         jd.textContent = res.text;
+        if (typeof Sound !== 'undefined') Sound.sfx(res.cls === 'perfect' ? 'mgPerfect' : res.cls === 'good' ? 'mgGood' : 'mgMiss');
         jd.className = 'mg-judge show ' + res.cls;
         g.round++;
         g.start = now() + 250; // 少し間をあける

@@ -604,3 +604,14 @@ html { line-break: strict; }
 /* 新しい版のお知らせ（戦闘中に新しい版が見つかったとき） */
 .upd-notice { position: fixed; left: 50%; bottom: calc(12px + var(--safe-b)); transform: translateX(-50%); z-index: 60; max-width: 92vw;
   background: #142c48; border: 2px solid #3d8bff; color: #fff; font-size: 13px; font-weight: 700; padding: 8px 12px; clip-path: var(--notch-s); pointer-events: none; }
+
+/* タイトルの「タップしてスタート」 */
+.tbtn.start { padding: 16px 14px; }
+.tbtn.start b { font-size: 20px; animation: blink 1.2s steps(1) infinite; }
+/* 設定：音量のつまみ（ドット風の四角いつまみ） */
+.setrow.vol { align-items: center; }
+.volrow { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.volrow input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; background: #0b111b; box-shadow: 0 0 0 2px #2a3a55; }
+.volrow input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 22px; background: var(--blue); border: 2px solid #000; box-shadow: inset 0 3px 0 rgba(255,255,255,.3); }
+.volrow input[type=range]:disabled { opacity: .35; }
+.volnum { width: 42px; text-align: right; font-weight: 800; font-size: 13px; color: var(--gold); }

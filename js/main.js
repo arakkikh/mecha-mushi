@@ -50,6 +50,7 @@ const App = (() => {
   }
 
   // ---------- タイトル ----------
+  let started = false;   // 「タップしてスタート」を押したか（起動ごと）
   function title() {
     show('scr-title');
     const d = D();
@@ -73,14 +74,19 @@ const App = (() => {
         ${tile('units', 'units', '🔧', 'ユニット・装備', `仲間 ${d.roster.length}体`)}
         ${tile('cards', 'cards', '', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
         ${tile('shop', 'shop', '🛒', 'ショップ', `<span class="coin">${ic('coin', '💰')}</span>${d.money}`)}
-        ${tile('settings', 'settings', '⚙️', '設定', 'ミニゲームなど')}
+        ${tile('settings', 'settings', '⚙️', '設定', '音量・ミニゲーム')}
       </div>
       <div class="tlinks"><button data-act="help">あそびかた</button><span>｜</span><button data-act="reset">データを消す</button></div>`;
+    // 起動して最初の1回は「タップしてスタート」。iOS はこのタップの中でないと音を出せないので、ここで音を有効にする
+    if (!started) {
+      $('titleMenu').innerHTML = `<button class="tbtn main start" data-act="start"><span class="tl"><b>タップしてスタート</b><small>音が出ます（設定で音量を変えられます）</small></span><span class="tgo">▶</span></button>`;
+    }
     $('titleMenu').onclick = e => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
       const a = btn.dataset.act;
-      if (a === 'story') storyList();
+      if (a === 'start') { started = true; Sound.unlock(); Sound.sfx('tap'); title(); }
+      else if (a === 'story') storyList();
       else if (a === 'free') freeBattle();
       else if (a === 'wild') wildList();
       else if (a === 'units') unitsPage();
@@ -631,14 +637,25 @@ const App = (() => {
   // ---------- 設定 ----------
   function settings(back) {
     const st = D().settings;
+    const ac = Sound.cfg;
+    const vol = (k, name) => `<div class="setrow vol"><div class="grow"><b>${name}</b>
+        <div class="volrow"><input type="range" min="0" max="100" step="5" value="${ac[k]}" data-vol="${k}" ${ac[k + 'Mute'] ? 'disabled' : ''}><span class="volnum" id="volnum-${k}">${ac[k]}%</span></div></div>
+      <button class="btn small ${ac[k + 'Mute'] ? 'gray' : 'green'}" data-act="mute" data-arg="${k}">${ac[k + 'Mute'] ? 'ミュート中' : '音あり'}</button></div>`;
     modal(`<h3>⚙️ 設定</h3>
+      ${vol('bgm', 'BGMの音量')}${vol('sfx', '効果音の音量')}
       <div class="setrow"><div class="grow"><b>攻撃カードのミニゲーム</b><div class="muted">オフにすると威力はいつも1.0倍</div></div>
       <button class="btn small ${st.minigame ? 'green' : 'gray'}" data-act="mg">${st.minigame ? 'オン' : 'オフ'}</button></div>
       <div class="muted center small">版 ${typeof Updater !== 'undefined' && Updater.VERSION ? Updater.VERSION : '—'}</div>
       <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, act => {
       if (act === 'mg') { st.minigame = !st.minigame; Save.write(); settings(back); }
+      else if (act === 'mute') { Sound.setMute(arg, !Sound.cfg[arg + 'Mute']); settings(back); }
       else if (back) back();
     });
+    // つまみを動かしたらすぐ反映して保存（効果音はためしに鳴らす）
+    for (const r of $('modalBox').querySelectorAll('input[type=range]')) {
+      r.oninput = () => { Sound.setVolume(r.dataset.vol, r.value); const n = $('volnum-' + r.dataset.vol); if (n) n.textContent = r.value + '%'; };
+      r.onchange = () => { if (r.dataset.vol === 'sfx') Sound.sfx('heal'); };
+    }
   }
 
   // ---------- ショップ ----------
@@ -691,6 +708,10 @@ const App = (() => {
   function init() {
     Save.load();
     BattleUI.init();
+    document.addEventListener('click', e => {
+      const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (b && !b.disabled) Sound.sfx('tap');
+    }, true);
     $('pageBack').onclick = () => { if (pageBack) pageBack(); };
     $('pageBody').addEventListener('click', e => {
       const btn = e.target.closest ? e.target.closest('[data-act]') : null;
