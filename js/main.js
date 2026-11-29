@@ -16,8 +16,6 @@ const App = (() => {
     $(id).classList.add('active');
     // 新しい版が出ていたら、戦闘以外の画面に移ったときに切りかえる（js/update.js）
     if (typeof Updater !== 'undefined') Updater.onScreen(id);
-    // 戦闘以外の画面では戦闘曲を止める
-    if (id !== 'scr-battle' && typeof Music !== 'undefined' && /^battle/.test(Music.current || '')) Music.stop();
   }
 
   function modal(html, onAct) {
@@ -49,12 +47,17 @@ const App = (() => {
     $('pageBody').scrollTop = keep ? top : 0;
     $('pageMoney').textContent = `💰${D().money}`;
     pageBack = onBack; pageHandler = handler;
+    // 拠点の曲（荒野モードの画面だけ荒野の曲）
+    Music.play(pageMusic);
+    pageMusic = 'base';
   }
+  let pageMusic = 'base';   // 次に開くページの曲（荒野の画面は 'wild'）
 
   // ---------- タイトル ----------
   let started = false;   // 「タップしてスタート」を押したか（起動ごと）
   function title() {
     show('scr-title');
+    Music.play('title');
     const d = D();
     // ドット絵のロゴと風景（作れないときは今までの文字と絵）
     const wide = Math.min(window.innerWidth || 390, 440);
@@ -191,6 +194,7 @@ const App = (() => {
       `<div class="muted">敵の編成</div>${enemyIcons(cfg.enemies)}
       <button class="slot" data-act="deck"><span class="slot-k">デッキ</span><span class="grow"><b>${Art.cardMark()}${d.deck.length}/${DECK_SIZE}枚</b>${d.deck.length < DECK_SIZE ? ' <small class="down">（まだ入れられます）</small>' : ''}<br><small>${deckSummary()}</small></span><span class="chev">›</span></button>
       <button class="btn red big" data-act="go" ${sortie.length ? '' : 'disabled'}>⚔️ 出撃！（${sortie.length}体）</button>`;
+    if (cfg.mode === 'wild') pageMusic = 'wild';   // 荒野の出撃準備は荒野の曲のまま
     page('出撃準備', html, cfg.back, (a, arg) => {
       const id = Number(arg);
       if (a === 'equip') { unitDetail(d.roster.find(u => u.id === id), () => prep(cfg)); return; }
@@ -211,6 +215,14 @@ const App = (() => {
   }
 
   // ---------- 戦闘 ----------
+  // 戦闘の曲を選ぶための章（0〜5）。ストーリーとフリーバトルはマップの章、荒野は番号を6段階に分ける
+  function chapterOf(cfg) {
+    if (cfg.mode === 'wild') return Math.min(5, Math.floor((cfg.index || 0) / Math.ceil(WILDS.length / 6)));
+    const i = STAGES.indexOf(cfg.stage) >= 0 ? STAGES.indexOf(cfg.stage) : STAGES.findIndex(s => s.name === (cfg.stage && cfg.stage.name));
+    const ch = CHAPTERS.findIndex(c => i < c.to);
+    return Math.max(0, Math.min(5, ch < 0 ? CHAPTERS.length - 1 : ch));
+  }
+
   function startBattle(cfg) {
     const d = D();
     const party = sortie.map(id => d.roster.find(u => u.id === id)).filter(Boolean);
@@ -223,6 +235,7 @@ const App = (() => {
     } : { noChests: true };
     extra.deck = D().deck.slice();
     extra.minigame = D().settings.minigame;
+    extra.chapter = chapterOf(cfg);
     BattleUI.start(cfg.stage, party, cfg.enemies, (r, b) => onBattleEnd(cfg, r, b, before, got), extra);
   }
 
@@ -322,6 +335,7 @@ const App = (() => {
           <div class="chestinfo ${cc.got === cc.total ? 'done' : ''}">🎁 宝箱 ${cc.got}/${cc.total}${rare ? ' <span class="rare">✨レアカードあり</span>' : ''}</div></div>
           ${miniMap(w)}</button>`;
       }).join('');
+    pageMusic = 'wild';
     page('荒野モード', html, title, (a, arg) => { if (a === 'wmap') wildIntro(Number(arg)); }, true);
   }
   function wildIntro(i) {

@@ -262,8 +262,15 @@ const Music = (() => {
   const cache = {};
   function compile(id) {
     if (cache[id]) return cache[id];
-    const song = SONGS[id];
+    let song = SONGS[id];
     if (!song) throw new Error('曲がない: ' + id);
+    // 変奏：base の曲の楽譜を使い、調（tr）・テンポ・音色を上書き
+    let gtr = 0;
+    if (song.base) {
+      const base = SONGS[song.base];
+      gtr = song.tr || 0;
+      song = Object.assign({}, base, song, { inst: Object.assign({}, base.inst, song.inst), parts: base.parts, form: base.form });
+    }
     const ev = [];      // { step, inst, n, len, v } / { step, drum }
     let bar = 0;
     for (const item of song.form) {
@@ -287,7 +294,7 @@ const Music = (() => {
             last = null;
             if (tok === '.') return;
             for (const nt of tok.split('+')) {   // 'C4+E4' は同時に鳴らす
-              const e = { step: (bar + i) * 16 + s, inst, n: midi(nt) + (ref.tr || 0), len: 1, v: 1 };
+              const e = { step: (bar + i) * 16 + s, inst, n: midi(nt) + (ref.tr || 0) + gtr, len: 1, v: (song.mix && song.mix[tk]) || 1 };
               ev.push(e); last = e;
             }
           });
@@ -301,7 +308,7 @@ const Music = (() => {
     const bySt = Array.from({ length: total }, () => []);
     for (const e of ev) bySt[e.step % total].push(e);
     // 同時に鳴らした音（'+'）の長さをそろえる
-    return (cache[id] = { id, song, total, bySt, spb: 60 / song.bpm / 4 });
+    return (cache[id] = { id, song, total, bySt, spb: 60 / song.bpm / 4, once: !!song.jingle });
   }
   const seconds = id => { const c = compile(id); return c.total * c.spb; };
 
@@ -322,19 +329,36 @@ const Music = (() => {
     if (ac.state !== 'running') return;              // 止まっている間は予約しない（戻ったら続きから）
     if (cur.next < ac.currentTime - 0.3) cur.next = ac.currentTime + 0.05;   // 大きく遅れたら今から
     while (cur.next < ac.currentTime + 0.15) {
-      scheduleStep(ac, cur.gain, cur.c, cur.step, cur.next);
-      cur.step = (cur.step + 1) % cur.c.total;
+      if (cur.c.once && cur.step >= cur.c.total) {
+        // ジングルは1回で終わり。鳴り終わったら、待っていた曲へ
+        if (ac.currentTime > cur.next + 0.4) { const w = wanted; cur.gain.disconnect(); cur = null; if (w) play(w); }
+        return;
+      }
+      scheduleStep(ac, cur.gain, cur.c, cur.step % cur.c.total, cur.next);
+      cur.step = cur.c.once ? cur.step + 1 : (cur.step + 1) % cur.c.total;
       cur.next += cur.c.spb;
     }
   }
   function play(id) {
     wanted = id;
     if (cur && cur.id === id) return;
+    if (cur && cur.c.once) return;   // ジングルの途中：鳴り終わってから id を鳴らす
     stop();
     const ac = Sound.ctx;
     if (!ac || !Sound.unlocked || typeof SONGS === 'undefined' || !SONGS[id]) return;   // 音が有効になったら鳴らす
     const g = ac.createGain(); g.gain.value = 1; g.connect(Sound.bgmBus);
     cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.08, gain: g };
+    if (!timer) timer = setInterval(tick, 25);
+    tick();
+  }
+  // ジングル（勝利・敗北）：今の曲を止めて1回だけ鳴らす。終わったら、その後に頼まれた曲を鳴らす
+  function jingle(id) {
+    stop(0.15);
+    wanted = null;
+    const ac = Sound.ctx;
+    if (!ac || !Sound.unlocked || !SONGS[id]) return;
+    const g = ac.createGain(); g.connect(Sound.bgmBus);
+    cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.05, gain: g };
     if (!timer) timer = setInterval(tick, 25);
     tick();
   }
@@ -360,5 +384,5 @@ const Music = (() => {
     }, sec + 1.5);
   }
 
-  return { play, stop, resumeWanted, compile, seconds, measureSong, midi, get current() { return cur ? cur.id : null; }, INST, DRUM };
+  return { play, jingle, stop, resumeWanted, compile, seconds, measureSong, midi, get current() { return cur ? cur.id : null; }, INST, DRUM };
 })();

@@ -7,6 +7,7 @@
 //   form には { p: 'A', tr: 2 } のように書くと、そのパートを半音2つ上げて使う（転調）
 // ・ベース・分散和音・ドラムは下の道具（bassLine / arpLine / drums …）で型から作る。主旋律は1音ずつ手で書く
 // ・inst で「パートの行の名前 → 楽器」を決める（楽器は js/audio.js の Music の INST）
+// ・mix で「パートの行の名前 → 音量の倍率」を決める（書かなければ 1）
 
 // ---------- 道具 ----------
 const MusicKit = (() => {
@@ -185,5 +186,179 @@ const SONGS = (() => {
     form: ['A', 'A2', 'B', { p: 'A', tr: 3 }, 'D'],
   };
 
-  return { battle_player: battlePlayer, battle_enemy: battleEnemy };
+  // ===== タイトル「鋼の羽音、夜明けの丘」 =====
+  // ハ長調・テンポ128。鐘の動機で始まり、大きく跳ねる旋律で冒険の始まりを描く
+  const titleA = [
+    'C5 - - - G5 - - - E5 - F5 - G5 - - -',
+    'D5 - - - B4 - - - D5 - E5 - F5 - - -',
+    'E5 - - - A5 - - - G5 - F5 - E5 - D5 -',
+    'F5 - - - E5 - D5 - G5 - - - - - - -',
+  ];
+  const titleSong = {
+    name: '鋼の羽音、夜明けの丘', bpm: 128,
+    mix: { bass: 0.5, bell: 1.6, lead: 1.2 },   // 楽器ごとの音量（1＝ふつう）
+    inst: { lead: 'lead', harm: 'harm', bass: 'bass', arp: 'arp', bell: 'bell' },
+    parts: {
+      I: {
+        bars: 4,
+        bell: ['C6 . . . G5 . . . E6 . . . D6 . . .', 'C6 . . . E5 . . . A5 . . . G5 . . .', 'F5 . . . A5 . . . C6 . . . A5 . . .', 'B5 . . . D6 . . . G6 - - - F6 - - -'],
+        pad: P(['C', 'Am', 'F', 'G'], 3), bass: B(['C2', 'A1', 'F1', 'G1'], 'whole'),
+        drum: D(['none', 'none', 'quiet', 'roll'], { crash: [0] }),
+      },
+      A: { bars: 4, lead: titleA, bass: B(['C2', 'G1', 'A1', 'F1'], 'walk'), arp: A(['C', 'G', 'Am', 'F'], 'eighth', 4), pad: P(['C', 'G', 'Am', 'F'], 3), drum: D(['half', 'half', 'half', 'fill'], { crash: [0] }) },
+      A2: { bars: 4, lead: H(titleA, 12), harm: titleA, bass: B(['C2', 'G1', 'A1', 'F1'], 'drive'), arp: A(['C', 'G', 'Am', 'F'], 'up', 4), drum: D(['rock', 'rock', 'rock', 'fill'], { crash: [0] }) },
+      B: {
+        bars: 4,
+        lead: ['A5 - - - G5 - E5 - C6 - - - B5 - G5 -', 'A5 - - - F5 - - - C6 - - - A5 - - -', 'G5 - - - E5 - C5 - E5 - G5 - C6 - - -', 'B5 - - - - - - - D6 - - - B5 - G5 -'],
+        bass: B(['A1', 'F1', 'C2', 'G1'], 'pump'), arp: A(['Am', 'F', 'C', 'G'], 'updown', 4), pad: P(['Am', 'F', 'C', 'G'], 3),
+        drum: D(['rock', 'rock', 'rock', 'roll'], { crash: [0] }),
+      },
+    },
+    form: ['I', 'A', 'A2', 'B', 'A2'],
+  };
+
+  // ===== 拠点「ひだまりの整備ドック」 =====
+  // ヘ長調・テンポ108。やわらかい三角波の旋律と歩くベースで、のんびり明るく
+  const baseSong = {
+    name: 'ひだまりの整備ドック', bpm: 108,
+    mix: { bass: 0.45, lead: 1.4, bell: 1.3 },
+    inst: { lead: 'harm', arp: 'arp', bass: 'bass', bell: 'bell' },
+    parts: {
+      A: {
+        bars: 4,
+        lead: ['A4 - C5 - F5 - - - E5 - D5 - C5 - - -', 'D5 - - - F5 - A5 - G5 - F5 - D5 - - -', 'D5 - F5 - Bb5 - - - A5 - G5 - F5 - - -', 'E5 - - - G5 - - - C5 - - - - - - -'],
+        bass: B(['F2', 'D2', 'Bb1', 'C2'], 'walk'), arp: A(['F', 'Dm', 'Bb', 'C'], 'pulse', 4), drum: D(['quiet', 'quiet', 'quiet', 'half']),
+      },
+      A2: {
+        bars: 4,
+        lead: ['A4 - C5 - F5 - - - E5 - D5 - C5 - - -', 'D5 - - - F5 - A5 - G5 - F5 - D5 - - -', 'D5 - F5 - Bb5 - - - A5 - G5 - F5 - - -', 'E5 - - - G5 - - - F5 - - - - - - -'],
+        bell: ['. . . . . . . . F6 . . . . . . .', '. . . . . . . . A6 . . . . . . .', '. . . . . . . . D6 . . . . . . .', '. . . . . . . . C6 . . . . . . .'],
+        bass: B(['F2', 'D2', 'Bb1', 'C2'], 'walk'), arp: A(['F', 'Dm', 'Bb', 'C'], 'eighth', 4), drum: D(['half', 'half', 'half', 'half']),
+      },
+      B: {
+        bars: 4,
+        lead: ['F5 - - - D5 - - - Bb4 - D5 - F5 - - -', 'G5 - - - E5 - - - C5 - E5 - G5 - - -', 'A5 - - - G5 - E5 - C5 - - - E5 - - -', 'F5 - - - - - - - . . . . . . . .'],
+        bass: B(['Bb1', 'C2', 'A1', 'D2'], 'walk'), arp: A(['Bb', 'C', 'Am', 'Dm'], 'eighth', 4), pad: P(['Bb', 'C', 'Am', 'Dm'], 3), drum: D(['half', 'half', 'half', 'quiet']),
+      },
+      C: {
+        bars: 4,
+        lead: ['Bb4 - D5 - G5 - - - F5 - E5 - D5 - - -', 'E5 - - - G5 - - - Bb5 - A5 - G5 - - -', 'A5 - - - F5 - - - C5 - - - A4 - - -', 'F4 - - - - - - - . . . . . . . .'],
+        bass: B(['G1', 'C2', 'F2', 'F2'], 'walk'), arp: A(['Gm', 'C7', 'F', 'F'], 'pulse', 4), pad: P(['Gm', 'C7', 'F', 'F'], 3), drum: D(['quiet', 'quiet', 'quiet', 'none']),
+      },
+    },
+    form: ['A', 'A2', 'B', 'C'],
+  };
+
+  // ===== ボス戦「ガラクタ大王の玉座」 =====
+  // ニ短調（フリギア）・テンポ176。半音上の Eb でぶつかる重いリフ、刻むベースとたたみかけるバスドラ
+  const bossA = [
+    'D5 - - D5 - - F5 - E5 - - Eb5 - - D5 -',
+    'D5 - - D5 - - F5 - G5 - - F5 - - E5 -',
+    'Bb4 - - Bb4 - - D5 - F5 - - E5 - - D5 -',
+    'C#5 - - - - - E5 - A5 - - - G5 - E5 -',
+  ];
+  const bossSong = {
+    name: 'ガラクタ大王の玉座', bpm: 176,
+    inst: { lead: 'leadsaw', harm: 'leadsaw', bass: 'bass', arp: 'arp' },
+    parts: {
+      A: { bars: 4, lead: bossA, harm: H(bossA, -12), bass: B(['D2', 'D2', 'Bb1', 'A1'], 'gallop'), arp: A(['D5', 'D5', 'Bb5', 'A5'], 'pulse', 3), drum: D(['gallop', 'gallop', 'gallop', 'roll'], { crash: [0] }) },
+      B: {
+        bars: 4,
+        lead: ['G5 - - - Bb5 - - - D6 - - - C6 - Bb5 -', 'G5 - - - Eb6 - - - D6 - C6 - Bb5 - G5 -', 'F5 - - - Bb5 - - - D6 - - - F6 - - -', 'E6 - - - C#6 - - - A5 - - - E5 - - -'],
+        bass: B(['G1', 'Eb2', 'Bb1', 'A1'], 'run16'), arp: A(['Gm', 'Eb', 'Bb', 'A'], 'up', 4), pad: P(['Gm', 'Eb', 'Bb', 'A'], 3),
+        drum: D(['drive', 'drive', 'drive', 'fill'], { crash: [0, 2] }),
+      },
+      D: {
+        bars: 4,
+        lead: ['D6 - - - - - - - - - - - Eb6 - - -', 'E6 - - - - - - - - - - - F6 - - -', 'F#6 - - - - - - - G6 - - - G#6 - - -', 'A6 - - - - - - - A5 - C#6 - E6 - G6 -'],
+        bass: B(['D2', 'E2', 'F#2', 'A1'], 'run16'), pad: P(['Dm', 'E5', 'F#5', 'A'], 3), drum: D(['half', 'half', 'tomfill', 'roll']),
+      },
+    },
+    form: ['A', 'A', 'B', { p: 'A', tr: 5 }, 'D', 'B'],
+  };
+
+  // ===== 荒野モード「風化した標識」 =====
+  // イ・ドリア（F# が明るく浮く）・テンポ92。鐘の旋律がぽつぽつ鳴り、全音音階の流れで不思議に
+  const wildSong = {
+    name: '風化した標識', bpm: 92,
+    mix: { bass: 0.3, bell: 3.5, lead: 1.4 },
+    inst: { bell: 'bell', lead: 'harm', bass: 'bass', arp: 'arp' },
+    parts: {
+      A: {
+        bars: 4,
+        bell: ['A5 . . . E5 . . . F#5 . . . G5 . . .', '. . . . F#5 . . . D5 . . . A4 . . .', 'C6 . . . B5 . . . A5 . . . E5 . . .', 'G5 . . . F#5 . . . E5 . . . . . . .'],
+        pad: P(['Am', 'D', 'Am', 'Em'], 3), bass: B(['A1', 'D2', 'A1', 'E2'], 'half'), arp: A(['Am', 'D', 'Am', 'Em'], 'broken', 4), drum: D(['quiet', 'quiet', 'quiet', 'quiet']),
+      },
+      B: {
+        bars: 4,
+        lead: ['F5 - - - G5 - - - A5 - - - B5 - - -', 'C#6 - - - - - - - B5 - - - A5 - - -', 'G5 - - - - - - - F5 - - - Eb5 - - -', 'D5 - - - - - - - E5 - - - - - - -'],
+        bell: ['. . . . . . . . . . . . F6 . . .', '. . . . . . . . . . . . E6 . . .', '. . . . . . . . . . . . Bb5 . . .', '. . . . . . . . . . . . B5 . . .'],
+        pad: P(['F', 'A', 'Eb', 'E'], 3), bass: B(['F1', 'A1', 'Eb2', 'E2'], 'half'), drum: D(['half', 'half', 'half', 'quiet']),
+      },
+    },
+    form: ['A', 'B', { p: 'A', tr: -2 }, 'B'],
+  };
+
+  // ===== 勝利・敗北のジングル（数秒・ループしない） =====
+  const winJingle = {
+    name: '勝利のファンファーレ', bpm: 150, jingle: true,
+    inst: { lead: 'lead', harm: 'harm', bass: 'bass' },
+    parts: {
+      W: {
+        bars: 2,
+        lead: ['E5 G5 C6 . G5 C6 E6 . D6 - C6 - D6 - E6 -', 'G6 - - - - - - - - - - - . . . .'],
+        harm: ['C5 E5 G5 . E5 G5 C6 . B5 - A5 - B5 - C6 -', 'E6 - - - - - - - - - - - . . . .'],
+        bass: ['C2 . . . C3 . . . G2 - - - G1 - - -', 'C2 - - - - - - - - - - - . . . .'],
+        drum: [{ k: 'x.......x.......', s: '....x.......x.x.', c: 'x...............' }, { k: 'x...............', c: 'x...............' }],
+      },
+    },
+    form: ['W'],
+  };
+  const loseJingle = {
+    name: '敗北', bpm: 90, jingle: true,
+    inst: { lead: 'harm', bass: 'bass' },
+    parts: {
+      L: {
+        bars: 2,
+        lead: ['E5 - - - D#5 - - - D5 - - - C#5 - - -', 'C5 - - - - - - - - - - - . . . .'],
+        pad: P(['Am', 'Fm'], 3),
+        bass: ['A1 - - - - - - - F1 - - - - - - -', 'A1 - - - - - - - - - - - . . . .'],
+        drum: [{ k: 'x...............' }, {}],
+      },
+    },
+    form: ['L'],
+  };
+
+  // ===== 章ごとの戦闘曲（同じ曲を、調・テンポ・音色を変えて章の雰囲気に） =====
+  // base の曲の楽譜を使い、tr（半音いくつ上げるか）・bpm・inst を上書きする
+  const v = (base, o) => Object.assign({ base }, o);
+  return {
+    title: titleSong, base: baseSong, boss: bossSong, wild: wildSong, win: winJingle, lose: loseJingle,
+    battle_player: battlePlayer, battle_enemy: battleEnemy,
+    // 第2章 大河と鉄の谷：少し高く速く
+    battle_player_2: v('battle_player', { name: '出撃！メカムシ隊（大河）', tr: 2, bpm: 172 }),
+    battle_enemy_2: v('battle_enemy', { name: 'ガラクタ軍団の影（大河）', tr: 2, bpm: 156 }),
+    // 第3章 砂の荒野：低く、太い音色で
+    battle_player_3: v('battle_player', { name: '出撃！メカムシ隊（砂）', tr: -3, bpm: 164, inst: { lead: 'leadsaw' } }),
+    battle_enemy_3: v('battle_enemy', { name: 'ガラクタ軍団の影（砂）', tr: -2, bpm: 148 }),
+    // 第4章 毒の花園：明るい三角波の主旋律で軽やかに
+    battle_player_4: v('battle_player', { name: '出撃！メカムシ隊（花園）', tr: 5, bpm: 166, inst: { lead: 'harm', harm: 'lead' } }),
+    battle_enemy_4: v('battle_enemy', { name: 'ガラクタ軍団の影（花園）', tr: 1, bpm: 150, inst: { lead: 'lead' } }),
+    // 第5章 ガラクタ工場：硬く速く
+    battle_player_5: v('battle_player', { name: '出撃！メカムシ隊（工場）', tr: 3, bpm: 176, inst: { lead: 'leadsaw' } }),
+    battle_enemy_5: v('battle_enemy', { name: 'ガラクタ軍団の影（工場）', tr: 3, bpm: 156 }),
+    // 第6章 空と溶岩の要塞：いちばん高く速く
+    battle_player_6: v('battle_player', { name: '出撃！メカムシ隊（要塞）', tr: 4, bpm: 180 }),
+    battle_enemy_6: v('battle_enemy', { name: 'ガラクタ軍団の影（要塞）', tr: 5, bpm: 158 }),
+  };
 })();
+
+// 章ごとの戦闘曲（0＝第1章）。ここを書きかえると章の曲を変えられる
+const CHAPTER_BGM = [
+  { player: 'battle_player', enemy: 'battle_enemy' },
+  { player: 'battle_player_2', enemy: 'battle_enemy_2' },
+  { player: 'battle_player_3', enemy: 'battle_enemy_3' },
+  { player: 'battle_player_4', enemy: 'battle_enemy_4' },
+  { player: 'battle_player_5', enemy: 'battle_enemy_5' },
+  { player: 'battle_player_6', enemy: 'battle_enemy_6' },
+];

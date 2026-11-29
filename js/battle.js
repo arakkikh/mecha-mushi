@@ -28,7 +28,7 @@ const BattleUI = (() => {
     hideSheet();
     $('goalBar').innerHTML = `🎯 ${E.goalText(b.goal)}`;
     banner(`🎯 ${E.goalText(b.goal, true)}`, 'player');
-    Music.play('battle_player');
+    Music.play(bgmFor('player'));
     ensureVisible(b.units[0].x, b.units[0].y, true);
     return b;
   }
@@ -684,6 +684,13 @@ const BattleUI = (() => {
   }
 
   // ---------- フェイズ進行 ----------
+  // 戦闘の曲：ボスが生きていればボス戦、それ以外は章ごとの曲（opts.chapter：0〜5）
+  function bgmFor(phase) {
+    if (E.alive(b, 'enemy').some(u => u.boss)) return 'boss';
+    const set = (typeof CHAPTER_BGM !== 'undefined' && CHAPTER_BGM[opts.chapter || 0]) || { player: 'battle_player', enemy: 'battle_enemy' };
+    return phase === 'enemy' ? set.enemy : set.player;
+  }
+
   async function endPlayerPhase() {
     if (b.phase !== 'player' || mode === 'over') return;
     deselect();
@@ -692,7 +699,7 @@ const BattleUI = (() => {
     updateTop();
     renderUnits();
     banner('敵フェイズ', 'enemy');
-    Music.play('battle_enemy');
+    Music.play(bgmFor('enemy'));
     await wait(900);
     if (ev.length) await playEvents(ev);
     const spawned = E.spawnWaves(b);
@@ -740,7 +747,7 @@ const BattleUI = (() => {
     updateTop();
     renderUnits();
     banner('自軍フェイズ', 'player');
-    Music.play('battle_player');
+    Music.play(bgmFor('player'));
     if (ev.length) await playEvents(ev);
     if (await checkEnd()) return; // 防衛ステージの勝利など
     showInfo(null);
@@ -757,7 +764,7 @@ const BattleUI = (() => {
     const r = E.result(b);
     if (!r) return false;
     mode = 'over';
-    Music.stop(0.6);
+    Music.jingle(r === 'win' ? 'win' : 'lose');
     await wait(500);
     banner(r === 'win' ? '勝利！' : '敗北…', r === 'win' ? 'player' : 'enemy');
     await wait(1300);

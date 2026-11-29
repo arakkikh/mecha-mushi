@@ -32,6 +32,12 @@
   try {
     for (const id in SONGS) {
       const s = SONGS[id];
+      if (s.base) {   // 章ごとの変奏：元の曲があって、ループが30〜60秒
+        ok(SONGS[s.base] && SONGS[s.base].parts, `${id} の元の曲 ${s.base} がある`);
+        const sec = Music.seconds(id);
+        ok(sec >= 30 && sec <= 60, `${id} ループは30〜60秒 ${sec.toFixed(1)}秒`);
+        continue;
+      }
       for (const k in s.parts) {
         const p = s.parts[k];
         for (const tk in p) {
@@ -52,7 +58,10 @@
       if (s.jingle) ok(sec >= 1 && sec <= 8, `${id} ジングルは数秒 ${sec.toFixed(1)}秒`);
       else ok(sec >= 30 && sec <= 60, `${id} ループは30〜60秒 ${sec.toFixed(1)}秒`);
     }
-    ok(SONGS.battle_player && SONGS.battle_enemy, '自軍ターン・敵ターンの曲がある');
+    for (const id of ['title', 'base', 'battle_player', 'battle_enemy', 'boss', 'wild', 'win', 'lose']) ok(SONGS[id], '曲がある ' + id);
+    ok(SONGS.win.jingle && SONGS.lose.jingle, '勝利・敗北はジングル');
+    ok(CHAPTER_BGM.length === CHAPTERS.length, '章ごとの戦闘曲が章の数だけある');
+    for (const c of CHAPTER_BGM) ok(SONGS[c.player] && SONGS[c.enemy], '章の戦闘曲がある ' + c.player + ' / ' + c.enemy);
     Music.play('battle_player'); Music.stop();   // 音の仕組みが無くても止まらない
     print(fails === 0 ? 'ALL OK（曲）' : `FAILED: ${fails}`);
   } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
