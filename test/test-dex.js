@@ -105,6 +105,38 @@
     App.dexItemInfo('armor_plate');
     const mp = document.getElementById('modalBox')._html;
     ok(mp.includes('防御のパーツ') && mp.includes('防御+2') && mp.includes('1個') && !mp.includes('くらべる'), 'パーツの詳細（比較は武器だけ）');
+    // ---- ③ 達成率と「図鑑に登録！」 ----
+    Save.reset(); App.init();
+    const r0 = Dex.rate('unit');
+    ok(r0.total === 20 && r0.got === 3, '達成率：ユニット 3/20（最初の仲間）');
+    ok(Dex.rate('weapon').total === 42 && Dex.rate('part').total === 35 && Dex.rate('card').total === Object.keys(CARDS).length, '達成率の分母');
+    App.dexPage('unit');
+    ok(document.getElementById('pageBody')._html.includes('<span>発見</span><b>3</b><span>/20</span>'), '図鑑のページに「発見 3/20」');
+    App.dexPage('item');
+    ok(document.getElementById('pageBody')._html.includes(`<b>${Dex.rate('weapon').got}</b><span>/42</span>`), '装備タブは武器の達成率');
+    App.title(); document.getElementById('titleMenu').onclick({ target: { closest: () => ({ dataset: { act: 'start' } }) } });
+    ok(document.getElementById('titleMenu')._html.includes(`発見 ${Dex.totalRate()}%`), 'タイトルの図鑑に全体の発見率');
+
+    // 実際に出撃して勝つ → 戦闘後の画面に「図鑑に登録！」
+    const pressGo = () => document.getElementById('pageBody').listeners.click[0]({ target: { closest: () => ({ dataset: { act: 'go' }, disabled: false }) }, stopPropagation() {} });
+    async function fightAndWin(i) {
+      App.prep({ stage: STAGES[i], enemies: STAGES[i].enemies, mode: 'story', index: i, back: App.storyList });
+      pressGo();
+      for (const u of BattleUI.state.units) if (u.side === 'enemy') u.hp = 0;
+      await BattleUI.endPlayerPhase();
+      for (let k = 0; k < 3000 && BattleUI.mode !== 'over'; k++) await sleep();
+      for (let k = 0; k < 200; k++) await sleep();
+      return document.getElementById('modalBox')._html;
+    }
+    const newEnemies = [...new Set(STAGES[0].enemies.map(e => e.cls))].filter(c => !Save.dexHasUnit(c));
+    const res1 = await fightAndWin(0);
+    ok(res1.includes('勝利'), '戦闘に勝つと結果の画面');
+    ok(res1.includes('図鑑に登録！'), '新しく登録されたものがあると「図鑑に登録！」');
+    for (const c of newEnemies) ok(res1.includes(CLASSES[c].name), '戦った敵の名前を知らせる ' + c);
+    for (const id of STAGES[0].reward.items || []) ok(res1.includes(WEAPONS[id] ? WEAPONS[id].name : PARTS[id].name), '初クリアで手に入れた装備も知らせる ' + id);
+    ok(Dex.rate('unit').got > 3, '達成率が増える');
+    const res2 = await fightAndWin(0);
+    ok(res2.includes('勝利') && !res2.includes('図鑑に登録！'), 'もう登録済みなら知らせない');
     print(fails === 0 ? 'ALL OK' : `FAILED: ${fails}`);
   } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
 })();

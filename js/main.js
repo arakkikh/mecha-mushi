@@ -79,7 +79,7 @@ const App = (() => {
         ${tile('units', 'units', '🔧', 'ユニット・装備', `仲間 ${d.roster.length}体`)}
         ${tile('cards', 'cards', '', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
         ${tile('shop', 'shop', '🛒', 'ショップ', `<span class="coin">${ic('coin', '💰')}</span>${d.money}`)}
-        ${tile('dex', 'scroll', '📜', '図鑑', '発見の記録')}
+        ${tile('dex', 'scroll', '📜', '図鑑', `発見 ${Dex.totalRate()}%`)}
         ${tile('settings', 'settings', '⚙️', '設定', '音量・ミニゲーム').replace('class="tbtn"', 'class="tbtn wide"')}
       </div>
       <div class="tlinks"><button data-act="help">あそびかた</button><span>｜</span><button data-act="reset">データを消す</button></div>`;
@@ -238,11 +238,12 @@ const App = (() => {
     extra.deck = D().deck.slice();
     extra.minigame = D().settings.minigame;
     extra.chapter = chapterOf(cfg);
+    const dexSnap = Save.dexSnapshot();             // 戦闘後に「図鑑に登録！」を知らせるため、登録前の状態を写す
     Save.dexEnemies(cfg.enemies); Save.write();   // 戦った敵を図鑑に
-    BattleUI.start(cfg.stage, party, cfg.enemies, (r, b) => onBattleEnd(cfg, r, b, before, got), extra);
+    BattleUI.start(cfg.stage, party, cfg.enemies, (r, b) => onBattleEnd(cfg, r, b, before, got, dexSnap), extra);
   }
 
-  function onBattleEnd(cfg, r, b, before, got) {
+  function onBattleEnd(cfg, r, b, before, got, dexSnap) {
     const d = D();
     Save.applyBattle(b); // 経験値は負けても残る
     const lines = [];
@@ -296,6 +297,7 @@ const App = (() => {
     for (const u of recruits) {
       lines.push(`<div class="reward new"><span>新しい仲間！</span><b>${Art.icon(u.cls, 'player')} ${u.name}（${CLASSES[u.cls].name}）</b></div>`);
     }
+    if (dexSnap) { const n = dexNotice(Save.dexNew(dexSnap)); if (n) lines.push(n); }
     Save.write();
     const win = r === 'win';
     const hasNext = cfg.mode === 'story' && win && cfg.index + 1 < STAGES.length;
@@ -631,6 +633,7 @@ const App = (() => {
     const chip = (act, k, n, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-arg="${k}">${n}</button>`;
     const html = `<div class="tabs">${DEX_TABS.map(([k, n]) => `<button class="tab ${dexTab === k ? 'on' : ''}" data-act="dtab" data-arg="${k}">${n}</button>`).join('')}</div>
       ${dexTab === 'item' ? `<div class="tabs sub">${[['weapon', '武器'], ['part', 'パーツ']].map(([k, n]) => `<button class="tab ${dexEq === k ? 'on' : ''}" data-act="deq" data-arg="${k}">${n}</button>`).join('')}</div>` : ''}
+      ${dexRate(kind)}
       <div class="dexctl"><span class="dexlbl">並び</span><div class="chips">${Dex.SORTS.map(([k, n]) => chip('dsort', k, n, sort === k)).join('')}</div></div>
       <div class="dexctl"><span class="dexlbl">種類</span><div class="chips">${chip('dfilter', 'all', 'すべて', filter === 'all')}${Dex.KIND[kind].opts.map(([k, n]) => chip('dfilter', k, n, filter === k)).join('')}</div></div>
       <div class="cgrid book">${Dex.list(kind, sort, filter).map(e => dexFace(kind, e)).join('')}</div>`;
@@ -644,6 +647,22 @@ const App = (() => {
     }, keep);
   }
   const DEX_INFO = {};
+  // 達成率「発見 23/42」とバー
+  function dexRate(kind) {
+    const r = Dex.rate(kind), pct = Math.floor(r.got / r.total * 100);
+    return `<div class="dexrate"><span>発見</span><b>${r.got}</b><span>/${r.total}</span><span class="tbar"><i style="width:${pct}%"></i></span><small>${pct}%</small></div>`;
+  }
+  // 戦闘後の「図鑑に登録！」：新しく登録されたものを、多いときは数をまとめて短く
+  function dexNotice(nw) {
+    const parts = [
+      ...nw.units.map(k => `${Art.icon(k, CLASSES[k].enemyOnly ? 'enemy' : 'player')}${CLASSES[k].name}`),
+      ...nw.items.map(id => `${Art.item(id, true)}${Save.item(id).name}`),
+      ...nw.cards.map(id => `${Art.card(id, true)}${CARDS[id].name}`),
+    ];
+    if (!parts.length) return '';
+    const show = parts.slice(0, 4).map(p => `<span class="dexnew">${p}</span>`).join('');
+    return `<div class="reward new dexnote"><span>図鑑に登録！</span><b>${show}${parts.length > 4 ? `<span class="dexnew more">ほか${parts.length - 4}件</span>` : ''}</b></div>`;
+  }
   // 装備の詳細（武器・パーツ）
   const CAT_COLOR = { melee: '#e05050', ranged: '#40b0e0', support: '#3ccf6e' };
   const PART_COLOR = { atk: '#e05050', def: '#e0a030', hp: '#3ccf6e', move: '#40b0e0', aim: '#8a6cff', etc: '#7d8aa3' };

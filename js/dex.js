@@ -23,6 +23,13 @@ const Dex = (() => {
     return { got: ids.filter(known[kind]).length, total: ids.length };
   }
 
+  // 全体の発見率（カード・ユニット・武器・パーツの合計）
+  function totalRate() {
+    let got = 0, total = 0;
+    for (const k of ['card', 'unit', 'weapon', 'part']) { const r = rate(k); got += r.got; total += r.total; }
+    return Math.floor(got / total * 100);
+  }
+
   // ---------- 種類・レア度 ----------
   // パーツの種類：mod の中身から決める（上にあるものほど優先）
   const PART_KINDS = [
@@ -113,5 +120,5 @@ const Dex = (() => {
   // 装備できるユニット（味方の兵種）
   const equippers = id => Object.keys(CLASSES).filter(k => !CLASSES[k].enemyOnly && (PARTS[id] || CLASSES[k].cats.includes(WEAPONS[id].cat)));
 
-  return { LIST, known, rate, list, KIND, SORTS, RANK, partKind, PART_KINDS, unitWhere, itemWhere, owned, equippers };
+  return { LIST, known, rate, totalRate, list, KIND, SORTS, RANK, partKind, PART_KINDS, unitWhere, itemWhere, owned, equippers };
 })();

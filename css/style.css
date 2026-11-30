@@ -667,3 +667,15 @@ table.cmp th { color: var(--sub); font-weight: 700; text-align: right; padding: 
 table.cmp td { text-align: right; padding: 3px 4px; border-top: 1px solid #22314a; white-space: nowrap; }
 table.cmp th:first-child, table.cmp td.nm { text-align: left; }
 table.cmp tr.me td { background: #142c48; color: #fff; font-weight: 800; }
+
+/* 図鑑の達成率と、戦闘後の「図鑑に登録！」 */
+.dexrate { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; padding: 2px 2px 0; }
+.dexrate b { font-size: 20px; color: var(--gold); }
+.dexrate .tbar { flex: 1; margin: 0 6px 0 8px; height: 8px; }
+.dexrate small { color: var(--sub); font-weight: 800; }
+.reward.dexnote b { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.dexnew { white-space: nowrap; font-size: 13px; }
+.dexnew img.px { width: var(--pxs); height: var(--pxs); display: inline-block; vertical-align: calc(0.38em - var(--pxs) / 2); margin-right: 2px; }
+.dexnew.more { color: var(--sub); }
+/* ポップアップのボタン：文字の途中で折り返さない（入りきらなければボタンごと次の段へ） */
+.modal-box .btnrow .btn { white-space: nowrap; flex: 1 1 auto; min-width: fit-content; }
