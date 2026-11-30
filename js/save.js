@@ -30,6 +30,7 @@ const Save = (() => {
         if (r.join > 0 && avg > 2) { u.lv = Math.min(Engine.MAX_LV, avg - 1); u.gain = Engine.defaultGain(r.cls, u.lv); }
         d.roster.push(u);
         added.push(u);
+        dexUnit(r.cls, 'ally');
       }
     }
     return added;
@@ -83,6 +84,14 @@ const Save = (() => {
     for (const id in d.cards) if (!CARDS[id]) delete d.cards[id];
     if (!Array.isArray(d.deck)) d.deck = [];
     fixDeck();
+    // 図鑑（ユニット・装備）。導入前のセーブは、持っているもの・クリアしたステージの敵を登録済みにする
+    if (!d.dex || typeof d.dex !== 'object') {
+      d.dex = { units: {}, items: {} };
+      for (let i = 0; i < Math.min(d.cleared || 0, STAGES.length); i++) dexEnemies(stageEnemies(STAGES[i]));
+      WILDS.forEach(w => { if (d.wild[w.key]) dexEnemies(stageEnemies(w)); });
+    }
+    d.dex.units = d.dex.units || {}; d.dex.items = d.dex.items || {};
+    syncDex();
   }
 
   function write() {
@@ -98,7 +107,7 @@ const Save = (() => {
     return null;
   }
   const count = id => d.inv[id] || 0;
-  function addItem(id, n) { d.inv[id] = count(id) + (n || 1); }
+  function addItem(id, n) { d.inv[id] = count(id) + (n || 1); dexItem(id); }
   function removeItem(id) {
     if (!count(id)) return false;
     d.inv[id]--;
@@ -289,7 +298,49 @@ const Save = (() => {
     write();
   }
 
+  // ---------- 図鑑 ----------
+  // d.dex = { units: { 兵種: { ally: 1（仲間にした）, enemy: 1（戦った） } }, items: { 武器・パーツのID: 1 } }
+  // 新しく登録したら true
+  function dexUnit(cls, side) {
+    if (!CLASSES[cls] || !d.dex) return false;
+    const u = d.dex.units[cls] || (d.dex.units[cls] = {});
+    if (u[side]) return false;
+    u[side] = 1;
+    return true;
+  }
+  function dexItem(id) {
+    if (!d.dex || !item(id) || (WEAPONS[id] && WEAPONS[id].enemyOnly) || d.dex.items[id]) return false;
+    d.dex.items[id] = 1;
+    return true;
+  }
+  // ステージの敵（増援もふくむ）
+  const stageEnemies = st => (st.enemies || []).concat(...(st.waves || []).map(w => w.enemies || []));
+  function dexEnemies(list) { for (const e of list || []) dexUnit(e.cls, 'enemy'); }
+  // 持っている仲間・装備（装備中もふくむ）を登録する
+  function syncDex() {
+    for (const u of d.roster) {
+      dexUnit(u.cls, 'ally');
+      dexItem(u.weapon);
+      for (const p of u.parts || []) if (p) dexItem(p);
+    }
+    for (const id in d.inv) if (d.inv[id] > 0) dexItem(id);
+  }
+  const dexHasUnit = cls => !!(d.dex && d.dex.units[cls] && (d.dex.units[cls].ally || d.dex.units[cls].enemy));
+  const dexHasItem = id => !!(d.dex && d.dex.items[id]);
+  // 登録状況の写し（戦闘の前に取っておき、あとで新しく登録されたものを調べる）
+  const dexSnapshot = () => JSON.stringify({ u: d.dex.units, i: d.dex.items, c: d.seen });
+  function dexNew(snap) {
+    const o = JSON.parse(snap);
+    const has = (m, k) => !!(m[k] && (m[k] === 1 || m[k].ally || m[k].enemy || m[k] === true));
+    return {
+      units: Object.keys(d.dex.units).filter(k => dexHasUnit(k) && !has(o.u, k)),
+      items: Object.keys(d.dex.items).filter(k => !o.i[k]),
+      cards: Object.keys(d.seen).filter(k => d.seen[k] && !o.c[k]),
+    };
+  }
+
   return {
+    dexUnit, dexItem, dexEnemies, stageEnemies, syncDex, dexHasUnit, dexHasItem, dexSnapshot, dexNew,
     load, write, reset, item, count, addItem, removeItem, canEquip, equipWeapon, equipPart,
     buy, sell, sellPrice, applyBattle, syncRecruits, isDefaultWeapon,
     stageKey, chestsTaken, chestCount, grant, getLabel, takeChest,

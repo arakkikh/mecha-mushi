@@ -704,6 +704,7 @@ const BattleUI = (() => {
     if (ev.length) await playEvents(ev);
     const spawned = E.spawnWaves(b);
     if (spawned.length) {
+      Save.dexEnemies(spawned); Save.write();   // 増援の敵も図鑑に
       ensureVisible(spawned[0].x, spawned[0].y);
       renderUnits();
       banner('敵の増援！', 'enemy');

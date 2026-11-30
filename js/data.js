@@ -1576,3 +1576,39 @@ const WILDS = [
     reward: { money: 2400, drops: [{ card: 'royal_nectar', rate: 0.3 }, { card: 'royal_nectar', rate: 0.12 }, { card: 'kurogane_hari', rate: 0.158 }] },
   },
 ];
+
+// ===== 図鑑のデータ =====
+// ユニット図鑑の説明文とレア度（1〜4）。新しい兵種を CLASSES に足したら、ここにも1行足す
+const UNIT_INFO = {
+  kabuto:     { rank: 1, desc: '分厚い甲羅と一本角のメカ。前に出て仲間の盾になる、隊のまとめ役。' },
+  kuwagata:   { rank: 1, desc: '左右の大あごで敵をはさむ。攻撃は強いが、守りはやや薄い。' },
+  chou:       { rank: 1, desc: '翅から鱗粉の弾を撃つ。空を飛べるので川も越えられる。' },
+  hachi:      { rank: 1, desc: '素早い飛行メカ。細い針で正確に突く。' },
+  tentou:     { rank: 1, desc: '丸いドームの回復役。仲間を治すスプレーを積んでいる。' },
+  ari:        { rank: 1, desc: '小さくても丈夫な働き者。どこにでも現れる、ガラクタ軍団の主力。' },
+  tonbo:      { rank: 2, desc: '四枚翅で空を切り裂く高速機。翅のふちが刃になっている。' },
+  kamakiri:   { rank: 2, desc: '二本の鎌が自慢の切り込み役。一撃が重い。' },
+  batta:      { rank: 2, desc: '大きな後ろ足で岩も砂もひとっ跳び。キックで戦う。' },
+  kumo:       { rank: 2, desc: '糸を撃って敵の足を止める。八本脚で岩場もすいすい。' },
+  gengorou:   { rank: 2, desc: '水の中を進める潜水メカ。オールの足で川を泳ぐ。' },
+  hotaru:     { rank: 3, desc: '光るしっぽで仲間をいやし、状態異常も治す。夜の沢の守り神。' },
+  dangomushi: { rank: 3, desc: '重なった装甲板で身を守る。丸まって体当たりする。' },
+  ga:         { rank: 3, desc: '目玉もようの翅で惑わせる。まれにマヒさせる粉をまく。' },
+  semi:       { rank: 3, desc: '翅を震わせて音波を撃つ。防御を半分つらぬく遠距離型。' },
+  kamikiri:   { rank: 3, desc: '体より長い触角を剣のように振るう。少し離れても届く。' },
+  sasori:     { rank: 3, desc: '砂の荒野に潜む敵専用メカ。はさみと毒の尾を持つ。' },
+  mukade:     { rank: 3, desc: 'たくさんの節と脚で地をはう敵専用メカ。牙で二度かみつく。' },
+  junk_titan: { rank: 4, desc: '工場で組み上げられた巨大ロボ。ガラクタのハンマーを振り回す。' },
+  emperor:    { rank: 4, desc: 'ガラクタ軍団の王。王冠とマントをまとい、槍で装甲をつらぬく。' },
+};
+// 装備の入手メモ：ステージ・宝箱・ショップ・荒野のドロップは自動で調べるので、それ以外の入手方法だけ書く
+// 例）drill_horn: 'イベントでもらえる'
+const ITEM_NOTES = {
+};
+// 装備のレア度（1〜4）：値段で決める。ショップに出ないもの（宝箱だけ）は4
+function itemRank(it) {
+  if (!it) return 1;
+  if (it.shop === false) return 4;
+  const p = it.price || 0;
+  return p <= 800 ? 1 : p <= 1500 ? 2 : p <= 2500 ? 3 : 4;
+}

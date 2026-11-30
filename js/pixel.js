@@ -47,7 +47,8 @@ const Pixel = (() => {
     s.px.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         let ch = f.swap && f.swap[row[x]] || row[x];
-        if (gray && ch !== '.') ch = GRAY[ch];
+        if (gray === 'shadow' && ch !== '.') ch = (row[x - 1] === '.' || row[x + 1] === '.' || !row[x - 1] || !row[x + 1]) ? '1' : '0';   // 未発見のシルエット（ふちだけ少し明るく）
+        else if (gray && ch !== '.') ch = GRAY[ch];
         const col = PALETTE[ch];
         if (!col) continue;            // '.' は透明
         ctx.fillStyle = col;
@@ -58,9 +59,9 @@ const Pixel = (() => {
   }
 
   // 画像のURL（ファイル指定があればそれ、なければ等倍で作ったPNG）
-  // gray=true で行動済みの灰色版（ファイル指定の絵でも、ドットのデータから灰色版を作る）
+  // gray=true で行動済みの灰色版、gray='shadow' で図鑑の未発見のシルエット（ファイル指定の絵でも、ドットのデータから作る）
   function url(key, gray) {
-    const ck = key + (gray ? '#gray' : '');
+    const ck = key + (gray ? '#' + gray : '');
     if (ck in cache) return cache[ck];
     const f = find(key);
     let u = '';

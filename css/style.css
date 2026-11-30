@@ -628,3 +628,30 @@ html { line-break: strict; }
 .sndpres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .sndpre { min-height: 48px; font: inherit; font-weight: 800; font-size: 14px; color: var(--text); background: #142034; border: 2px solid #2a3a55; clip-path: var(--notch-s); }
 .sndpre.on { background: #142c48; border-color: #3d8bff; color: #fff; }
+
+/* ===== 図鑑 ===== */
+.tgrid .tbtn.wide { grid-column: span 2; }
+.dexctl { display: flex; align-items: center; gap: 6px; }
+.dexctl .chips { flex: 1; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+.dexlbl { flex: none; width: 2.6em; font-size: 12px; font-weight: 800; color: var(--sub); }
+.dexctl .chip { min-height: 36px; white-space: nowrap; }
+.cgrid.book .cface[data-act] { cursor: pointer; }
+.cgrid.book .cface.unknown .cf-icon img.px { opacity: .9; }
+.dexhead { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.dexhead .bigicon { display: flex; align-items: center; justify-content: center; }
+.dexhead .bigicon img.px { width: var(--pxxl); height: var(--pxxl); }
+.dexdesc { margin: 4px 0 8px; font-size: 14px; line-height: 1.6; }
+.dexsec { margin-top: 10px; font-size: 14px; line-height: 1.6; }
+.dexsec h4 { margin: 0 0 4px; font-size: 13px; color: var(--gold); }
+.dexsec .stats { grid-template-columns: repeat(5, 1fr); }
+.dexwhere { font-size: 12px; color: #cfe0f5; }
+.dexeq { margin-top: 6px; font-size: 13px; }
+.dexeq .sep { color: var(--sub); margin: 0 2px; }
+.dexwhere { display: flex; flex-wrap: wrap; gap: 4px; }
+.dexwhere .tag { white-space: nowrap; background: #0f1a2c; border: 1px solid #2a3a55; padding: 1px 6px; clip-path: var(--notch-s); }
+.dexwhere .tag.lock { color: var(--sub); }
+/* タイトルのタイル：名前は1行に（狭い iPhone SE でも「ユニット・装備」が折り返さない） */
+.tgrid .tbtn b { font-size: 14px; white-space: nowrap; }
+.tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tgrid .tbtn { padding: 8px; gap: 8px; }
+.tgrid .tbtn b { overflow: hidden; text-overflow: ellipsis; }

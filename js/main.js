@@ -79,7 +79,8 @@ const App = (() => {
         ${tile('units', 'units', '🔧', 'ユニット・装備', `仲間 ${d.roster.length}体`)}
         ${tile('cards', 'cards', '', 'カード', `デッキ ${d.deck.length}/${DECK_SIZE}`)}
         ${tile('shop', 'shop', '🛒', 'ショップ', `<span class="coin">${ic('coin', '💰')}</span>${d.money}`)}
-        ${tile('settings', 'settings', '⚙️', '設定', '音量・ミニゲーム')}
+        ${tile('dex', 'scroll', '📜', '図鑑', '発見の記録')}
+        ${tile('settings', 'settings', '⚙️', '設定', '音量・ミニゲーム').replace('class="tbtn"', 'class="tbtn wide"')}
       </div>
       <div class="tlinks"><button data-act="help">あそびかた</button><span>｜</span><button data-act="reset">データを消す</button></div>`;
     // 起動して最初の1回は「タップしてスタート」。iOS はこのタップの中でないと音を出せないので、ここで音を有効にする
@@ -97,6 +98,7 @@ const App = (() => {
       else if (a === 'units') unitsPage();
       else if (a === 'cards') cardsPage('deck');
       else if (a === 'settings') settings(title);
+      else if (a === 'dex') dexPage(null, title);
       else if (a === 'shop') shop('weapon');
       else if (a === 'help') help();
       else if (a === 'reset') {
@@ -236,6 +238,7 @@ const App = (() => {
     extra.deck = D().deck.slice();
     extra.minigame = D().settings.minigame;
     extra.chapter = chapterOf(cfg);
+    Save.dexEnemies(cfg.enemies); Save.write();   // 戦った敵を図鑑に
     BattleUI.start(cfg.stage, party, cfg.enemies, (r, b) => onBattleEnd(cfg, r, b, before, got), extra);
   }
 
@@ -534,7 +537,7 @@ const App = (() => {
     const c = CARDS[id];
     // 一覧用の目安：--pb＝絵の下の透明な行数、--nf＝名前が1行に収まる文字の大きさ
     const nf = n => `--nf:${Math.min(12, Math.floor(940 / n.length) / 10)}px`;
-    if (!known) return `<div class="cface unknown" style="--pb:0;${nf('？？？')}"><div class="cf-kind ghost">？</div><div class="cf-icon">？</div><div class="cf-name">？？？</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
+    if (!known) return `<div class="cface unknown" style="--pb:${Pixel.padBottom('card.' + id)};${nf('？？？')}"><div class="cf-kind ghost">？</div><div class="cf-icon">${Pixel.has('card.' + id) ? Pixel.img('card.' + id, 'cimg', 'shadow') : '？'}</div><div class="cf-name">？？？</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
     return `<div class="cface k-${c.kind}" data-act="cinfo" data-arg="${id}" style="--pb:${Pixel.padBottom('card.' + id)};${nf(c.name)}"><div class="cf-kind">${CARD_KINDS[c.kind].name}</div><div class="cf-icon">${Art.card(id)}</div>
       <div class="cf-name">${c.name}</div><div class="stars">${'★'.repeat(c.rank)}</div></div>`;
   }
@@ -581,7 +584,8 @@ const App = (() => {
         <div class="cgrid book">${all.map(id => cardFace(id, d.seen[id])).join('')}</div>`;
     }
     page('カード', html, cardsBack, (a, arg) => {
-      if (a === 'ctab') cardsPage(arg, null, true);
+      if (a === 'ctab' && arg === 'book') dexPage('card', () => cardsPage('deck', null, true));
+      else if (a === 'ctab') cardsPage(arg, null, true);
       else if (a === 'filter') { cardFilter = arg; cardsPage('deck', null, true); }
       else if (a === 'plus') { Save.deckAdd(arg); cardsPage('deck', null, true); }
       else if (a === 'minus') { Save.deckRemove(arg); cardsPage('deck', null, true); }
@@ -594,6 +598,80 @@ const App = (() => {
       else if (a === 'potfill') { pot = Save.recipeList(arg); cardsPage('synth', null, true); }
       else if (a === 'synth') doSynth();
     }, keep);
+  }
+
+
+  // ---------- 図鑑（カード・ユニット・装備） ----------
+  // 一覧の計算は js/dex.js、データは js/data.js（UNIT_INFO・itemRank・ITEM_NOTES）
+  let dexTab = 'unit', dexEq = 'weapon', dexBack = null;
+  const dexSort = {}, dexFilter = {};
+  const DEX_TABS = [['card', 'カード'], ['unit', 'ユニット']];
+  const stars = n => '★'.repeat(n);
+  const nameFont = n => `--nf:${Math.min(12, Math.floor(940 / n.length) / 10)}px`;
+  // 一覧のタイル（未発見はドット絵のシルエットと「？？？」）
+  const DEX_FACE = {
+    unit: id => ({ key: `unit.${id}.${CLASSES[id].enemyOnly ? 'enemy' : 'player'}`, band: CLASSES[id].enemyOnly ? '#8a1e2c' : TYPES[CLASSES[id].type].color, label: CLASSES[id].enemyOnly ? '敵専用' : TYPES[CLASSES[id].type].name + 'タイプ', name: CLASSES[id].name }),
+  };
+  function dexFace(kind, e) {
+    if (kind === 'card') return cardFace(e.id, e.known);
+    const f = DEX_FACE[kind](e.id);
+    const pb = Pixel.padBottom(f.key);
+    if (!e.known) return `<div class="cface unknown" style="--pb:${pb};${nameFont('？？？')}"><div class="cf-kind ghost">？</div><div class="cf-icon">${Pixel.img(f.key, 'cimg', 'shadow')}</div><div class="cf-name">？？？</div><div class="stars">${stars(e.rank)}</div></div>`;
+    return `<div class="cface" data-act="dinfo" data-arg="${kind}:${e.id}" style="--kc:${f.band};--pb:${pb};${nameFont(f.name)}"><div class="cf-kind">${f.label}</div><div class="cf-icon">${Pixel.img(f.key, 'cimg')}</div>
+      <div class="cf-name">${f.name}</div><div class="stars">${stars(e.rank)}</div></div>`;
+  }
+  function dexPage(tab, back, keep) {
+    if (tab) dexTab = tab;
+    if (back) dexBack = back;
+    else if (!keep) dexBack = title;
+    const kind = dexTab === 'item' ? dexEq : dexTab;
+    const sort = dexSort[kind] || 'no', filter = dexFilter[kind] || 'all';
+    const chip = (act, k, n, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-arg="${k}">${n}</button>`;
+    const html = `<div class="tabs">${DEX_TABS.map(([k, n]) => `<button class="tab ${dexTab === k ? 'on' : ''}" data-act="dtab" data-arg="${k}">${n}</button>`).join('')}</div>
+      <div class="dexctl"><span class="dexlbl">並び</span><div class="chips">${Dex.SORTS.map(([k, n]) => chip('dsort', k, n, sort === k)).join('')}</div></div>
+      <div class="dexctl"><span class="dexlbl">種類</span><div class="chips">${chip('dfilter', 'all', 'すべて', filter === 'all')}${Dex.KIND[kind].opts.map(([k, n]) => chip('dfilter', k, n, filter === k)).join('')}</div></div>
+      <div class="cgrid book">${Dex.list(kind, sort, filter).map(e => dexFace(kind, e)).join('')}</div>`;
+    page('図鑑', html, dexBack, (a, arg) => {
+      if (a === 'dtab') dexPage(arg, null, true);
+      else if (a === 'deq') { dexEq = arg; dexPage('item', null, true); }
+      else if (a === 'dsort') { dexSort[kind] = arg; dexPage(null, null, true); }
+      else if (a === 'dfilter') { dexFilter[kind] = arg; dexPage(null, null, true); }
+      else if (a === 'cinfo') cardInfo(arg);
+      else if (a === 'dinfo') { const [k, id] = arg.split(':'); if (k === 'unit') dexUnitInfo(id); else if (DEX_INFO[k]) DEX_INFO[k](id); }
+    }, keep);
+  }
+  const DEX_INFO = {};
+
+  // ユニットの詳細
+  function dexUnitInfo(id) {
+    const c = CLASSES[id], info = UNIT_INFO[id] || {}, ty = TYPES[c.type];
+    const s = Engine.calcStats({ cls: id, lv: 1, exp: 0, gain: { hp: 0, atk: 0, def: 0 }, weapon: c.weapon, parts: [null, null] });
+    const weak = Object.keys(TYPES).find(k => TYPES[k].strong === c.type);
+    const side = c.enemyOnly ? 'enemy' : 'player';
+    const w = WEAPONS[c.weapon];
+    const where = Dex.unitWhere(id);
+    const st = (n, v) => `<div class="st"><span>${n}</span><b>${v}</b></div>`;
+    const mine = D().roster.find(u => u.cls === id && u.recruit) || D().roster.find(u => u.cls === id);
+    let now = '';
+    if (mine) {
+      const m = Engine.calcStats(mine);
+      now = `<div class="dexsec"><h4>いまの${mine.name}（Lv${mine.lv}）</h4>
+        <div class="stats">${st('HP', m.maxhp)}${st('攻撃', m.atk)}${st('防御', m.def)}${st('移動', m.mov)}${st('射程', rangeText(m))}</div>
+        <div class="dexeq">${Art.item(mine.weapon, true)}${WEAPONS[mine.weapon].name}${mine.parts.filter(Boolean).map(p => `<span class="sep">／</span>${Art.item(p, true)}${PARTS[p].name}`).join('')}</div></div>`;
+    }
+    // 場所は1つずつ折り返さない札で並べる
+    const list = (title, arr, more) => (arr.length || more) ? `<div class="dexsec"><h4>${title}</h4><div class="dexwhere">${arr.map(n => `<span class="tag">${n}</span>`).join('')}${more ? `<span class="tag lock">未開放のステージ ほか${more}か所</span>` : ''}</div></div>` : '';
+    modal(`<div class="dexhead"><div class="bigicon">${Pixel.img(`unit.${id}.${side}`, 'cimg')}</div>
+        <div class="grow"><div class="uname big">${c.name}</div><div>${typeBadge(id)} <span class="muted">${c.role}・${MOVE_NAMES[c.move]}</span></div>
+        <div class="stars">${stars(info.rank || 1)}</div></div></div>
+      <p class="dexdesc">${info.desc || ''}</p>
+      <div class="dexsec"><h4>基本の能力（Lv1・標準の武器）</h4><div class="stats">${st('HP', s.maxhp)}${st('攻撃', s.atk)}${st('防御', s.def)}${st('移動', s.mov)}${st('射程', rangeText(s))}</div></div>
+      <div class="dexsec"><h4>相性</h4><div>得意：<b style="color:${TYPES[ty.strong].color}">${TYPES[ty.strong].name}</b>タイプに強い（ダメージ1.3倍）<br>苦手：<b style="color:${TYPES[weak].color}">${TYPES[weak].name}</b>タイプに弱い</div></div>
+      <div class="dexsec"><h4>装備スロット</h4><div>武器：${c.cats.map(k => CAT_NAMES[k]).join('・')}（標準：${Art.item(c.weapon, true)}${w.name}）<br>パーツ：2つ</div></div>
+      ${now}
+      <div class="dexsec"><h4>仲間になる</h4><div>${c.enemyOnly ? '仲間にならない（敵専用）' : where.join}</div></div>
+      ${list('ストーリーで出てくる（ステージ）', where.story, where.locked)}${list('荒野で出てくる（マップ）', where.wild)}
+      <div class="btnrow"><button class="btn" data-act="ok">閉じる</button></div>`);
   }
 
   // ---------- カード合成 ----------
@@ -765,7 +843,7 @@ const App = (() => {
     title();
   }
 
-  return { init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
+  return { dexPage, dexUnitInfo, init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
 })();
 
 window.addEventListener('DOMContentLoaded', App.init);
