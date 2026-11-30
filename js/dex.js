@@ -95,9 +95,10 @@ const Dex = (() => {
       if ((w.chests || []).some(c => c.get && c.get.item === id)) chest.push('荒野' + wildName(i));
       for (const d of (w.reward && w.reward.drops) || []) if (d.item === id) drop.push(`${wildName(i)}（${Math.round(d.rate * 100)}%）`);
     });
-    if (reward.length) out.push(['初クリアの報酬', 'ストーリー ' + uniq(reward).join('、')]);
-    if (chest.length) out.push(['宝箱', uniq(chest).join('、')]);
-    if (drop.length) out.push(['荒野のドロップ', '荒野 ' + drop.join('、')]);
+    // 場所が並ぶものは配列で返す（画面で1つずつ札にする）
+    if (reward.length) out.push(['初クリアの報酬', uniq(reward).map(n => 'ストーリー' + n)]);
+    if (chest.length) out.push(['宝箱', uniq(chest)]);
+    if (drop.length) out.push(['荒野のドロップ', drop.map(n => '荒野' + n)]);
     if (it.price > 0 && it.shop !== false) out.push(['フリーバトル', 'ときどき戦利品で出る']);
     if (ITEM_NOTES[id]) out.push(['そのほか', ITEM_NOTES[id]]);
     if (!out.length) out.push(['入手方法', 'まだ見つかっていない']);

@@ -605,12 +605,14 @@ const App = (() => {
   // 一覧の計算は js/dex.js、データは js/data.js（UNIT_INFO・itemRank・ITEM_NOTES）
   let dexTab = 'unit', dexEq = 'weapon', dexBack = null;
   const dexSort = {}, dexFilter = {};
-  const DEX_TABS = [['card', 'カード'], ['unit', 'ユニット']];
+  const DEX_TABS = [['card', 'カード'], ['unit', 'ユニット'], ['item', '装備']];
   const stars = n => '★'.repeat(n);
   const nameFont = n => `--nf:${Math.min(12, Math.floor(940 / n.length) / 10)}px`;
   // 一覧のタイル（未発見はドット絵のシルエットと「？？？」）
   const DEX_FACE = {
     unit: id => ({ key: `unit.${id}.${CLASSES[id].enemyOnly ? 'enemy' : 'player'}`, band: CLASSES[id].enemyOnly ? '#8a1e2c' : TYPES[CLASSES[id].type].color, label: CLASSES[id].enemyOnly ? '敵専用' : TYPES[CLASSES[id].type].name + 'タイプ', name: CLASSES[id].name }),
+    weapon: id => ({ key: 'item.' + id, band: CAT_COLOR[WEAPONS[id].cat], label: CAT_NAMES[WEAPONS[id].cat], name: WEAPONS[id].name }),
+    part: id => { const k = Dex.partKind(id); return { key: 'item.' + id, band: PART_COLOR[k], label: Dex.PART_KINDS.find(x => x[0] === k)[1], name: PARTS[id].name }; },
   };
   function dexFace(kind, e) {
     if (kind === 'card') return cardFace(e.id, e.known);
@@ -628,6 +630,7 @@ const App = (() => {
     const sort = dexSort[kind] || 'no', filter = dexFilter[kind] || 'all';
     const chip = (act, k, n, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-arg="${k}">${n}</button>`;
     const html = `<div class="tabs">${DEX_TABS.map(([k, n]) => `<button class="tab ${dexTab === k ? 'on' : ''}" data-act="dtab" data-arg="${k}">${n}</button>`).join('')}</div>
+      ${dexTab === 'item' ? `<div class="tabs sub">${[['weapon', '武器'], ['part', 'パーツ']].map(([k, n]) => `<button class="tab ${dexEq === k ? 'on' : ''}" data-act="deq" data-arg="${k}">${n}</button>`).join('')}</div>` : ''}
       <div class="dexctl"><span class="dexlbl">並び</span><div class="chips">${Dex.SORTS.map(([k, n]) => chip('dsort', k, n, sort === k)).join('')}</div></div>
       <div class="dexctl"><span class="dexlbl">種類</span><div class="chips">${chip('dfilter', 'all', 'すべて', filter === 'all')}${Dex.KIND[kind].opts.map(([k, n]) => chip('dfilter', k, n, filter === k)).join('')}</div></div>
       <div class="cgrid book">${Dex.list(kind, sort, filter).map(e => dexFace(kind, e)).join('')}</div>`;
@@ -641,6 +644,46 @@ const App = (() => {
     }, keep);
   }
   const DEX_INFO = {};
+  // 装備の詳細（武器・パーツ）
+  const CAT_COLOR = { melee: '#e05050', ranged: '#40b0e0', support: '#3ccf6e' };
+  const PART_COLOR = { atk: '#e05050', def: '#e0a030', hp: '#3ccf6e', move: '#40b0e0', aim: '#8a6cff', etc: '#7d8aa3' };
+  function dexItemInfo(id) {
+    const isW = !!WEAPONS[id], it = WEAPONS[id] || PARTS[id];
+    const kindName = isW ? CAT_NAMES[it.cat] + 'の武器' : Dex.PART_KINDS.find(k => k[0] === Dex.partKind(id))[1] + 'のパーツ';
+    const st = (n, v) => `<div class="st"><span>${n}</span><b>${v}</b></div>`;
+    const range = w => (w.rmin === w.rmax ? w.rmin : w.rmin + '-' + w.rmax);
+    const perf = isW
+      ? `<div class="stats">${st('威力', it.pow)}${st('命中', it.hit)}${st('射程', range(it))}${it.heal ? st('回復', it.heal) : ''}</div>
+         <div>${it.fx ? `<span class="fxbadge">${FX_NAMES[it.fx]}</span> ` : ''}${it.cleanse ? '<span class="fxbadge">状態回復</span> ' : ''}${!it.fx && !it.cleanse ? '<span class="muted">特別な効果なし</span>' : ''}</div>`
+      : `<div><b>${it.desc}</b></div>`;
+    const who = Dex.equippers(id).map(k => Save.dexHasUnit(k)
+      ? `<span class="tag">${Art.icon(k, 'player')}${CLASSES[k].name}</span>`
+      : '<span class="tag lock">？？？</span>').join('');
+    const where = Dex.itemWhere(id).map(([k, v]) => `<div class="dexrow"><b>${k}</b>${Array.isArray(v) ? `<div class="dexwhere">${v.map(n => `<span class="tag">${n}</span>`).join('')}</div>` : `<span>${v}</span>`}</div>`).join('');
+    // 同じ種類の武器との比較（見つけたものだけ・威力の高い順）
+    let cmp = '';
+    if (isW) {
+      const same = Dex.LIST.weapon().filter(k => WEAPONS[k].cat === it.cat);
+      const found = same.filter(k => Save.dexHasItem(k) || k === id).sort((a, b) => WEAPONS[b].pow - WEAPONS[a].pow);
+      const rows = found.map(k => { const w = WEAPONS[k]; return `<tr class="${k === id ? 'me' : ''}"><td class="nm">${Art.item(k, true)}${w.name}</td><td>${w.pow}</td><td>${w.hit}</td><td>${range(w)}</td><td>${w.fx ? FX_NAMES[w.fx] : w.heal ? '回復' + w.heal : ''}</td></tr>`; }).join('');
+      const rest = same.length - found.length;
+      cmp = `<div class="dexsec"><h4>${CAT_NAMES[it.cat]}の武器とくらべる</h4>
+        <div class="cmpwrap"><table class="cmp"><tr><th>名前</th><th>威力</th><th>命中</th><th>射程</th><th>効果</th></tr>${rows}</table></div>
+        ${rest ? `<div class="muted small">ほかに未発見の${CAT_NAMES[it.cat]}の武器が${rest}種</div>` : ''}</div>`;
+    }
+    modal(`<div class="dexhead"><div class="bigicon">${Pixel.img('item.' + id, 'cimg')}</div>
+        <div class="grow"><div class="uname big">${it.name}</div><div class="muted">${kindName}</div><div class="stars">${stars(itemRank(it))}</div></div></div>
+      ${isW ? `<p class="dexdesc">${it.desc || ''}</p>` : ''}
+      <div class="dexsec"><h4>性能</h4>${perf}</div>
+      <div class="dexsec"><h4>持っている数</h4><div>${Dex.owned(id)}個<span class="muted small">（装備中もふくむ${isW && Save.isDefaultWeapon(id) ? '・標準の武器は何本でも使える' : ''}）</span></div></div>
+      <div class="dexsec"><h4>装備できるユニット</h4><div class="dexwhere">${who}</div></div>
+      <div class="dexsec"><h4>入手方法</h4>${where}</div>
+      ${cmp}
+      <div class="btnrow"><button class="btn" data-act="ok">閉じる</button></div>`);
+  }
+  DEX_INFO.weapon = dexItemInfo;
+  DEX_INFO.part = dexItemInfo;
+
 
   // ユニットの詳細
   function dexUnitInfo(id) {
@@ -843,7 +886,7 @@ const App = (() => {
     title();
   }
 
-  return { dexPage, dexUnitInfo, init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
+  return { dexPage, dexUnitInfo, dexItemInfo, init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
 })();
 
 window.addEventListener('DOMContentLoaded', App.init);

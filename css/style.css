@@ -655,3 +655,15 @@ html { line-break: strict; }
 .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tgrid .tbtn { padding: 8px; gap: 8px; }
 .tgrid .tbtn b { overflow: hidden; text-overflow: ellipsis; }
+
+/* 装備図鑑 */
+.tabs.sub .tab { padding: 8px 4px; font-size: 14px; }
+.dexrow { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dashed #2a3a55; font-size: 13px; }
+.dexrow b { flex: none; width: 6.5em; color: #cfe0f5; }
+.dexwhere .tag img.px { width: var(--pxs); height: var(--pxs); vertical-align: calc(0.38em - var(--pxs) / 2); margin-right: 2px; display: inline-block; }
+.cmpwrap { overflow-x: auto; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.cmp th { color: var(--sub); font-weight: 700; text-align: right; padding: 2px 4px; white-space: nowrap; }
+table.cmp td { text-align: right; padding: 3px 4px; border-top: 1px solid #22314a; white-space: nowrap; }
+table.cmp th:first-child, table.cmp td.nm { text-align: left; }
+table.cmp tr.me td { background: #142c48; color: #fff; font-weight: 800; }

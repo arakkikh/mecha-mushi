@@ -30,7 +30,7 @@ const Save = (() => {
         if (r.join > 0 && avg > 2) { u.lv = Math.min(Engine.MAX_LV, avg - 1); u.gain = Engine.defaultGain(r.cls, u.lv); }
         d.roster.push(u);
         added.push(u);
-        dexUnit(r.cls, 'ally');
+        dexUnit(r.cls, 'ally'); dexItem(u.weapon);   // 仲間と、その仲間が持っている標準の武器を図鑑に
       }
     }
     return added;
