@@ -10,20 +10,22 @@
     // 音の仕組みが無くても止まらない
     ok(Sound.unlock() === false, '音の仕組みが無いときは unlock しない');
     Sound.sfx('hit'); Sound.sfx('存在しない');
-    // 音量の保存（セーブデータとは別の名前で保存する）
+    // 音の設定の保存（セーブデータとは別の名前で保存する）
     Save.write(); const before = localStorage.getItem('mechamushi_save_v1');
     ok(before, 'セーブデータがある');
-    Sound.setVolume('bgm', 35); Sound.setVolume('sfx', 150); Sound.setMute('bgm', true);
+    Sound.setVolume('bgm', 35); Sound.setVolume('battle', 150); Sound.setOn('bgm', false);
     const saved = JSON.parse(localStorage.getItem('mecha-mushi-audio'));
-    ok(saved.bgm === 35 && saved.sfx === 100 && saved.bgmMute === true, '音量とミュートを保存（0〜100%に収める）');
+    ok(saved.bgm === 35 && saved.battle === 100 && saved.bgmOn === false, '音量とオン・オフを保存（0〜100%に収める）');
     ok(localStorage.getItem('mechamushi_save_v1') === before, 'セーブデータは変えない');
-    Sound.setMute('bgm', false); Sound.setVolume('bgm', 70); Sound.setVolume('sfx', 80);
+    Sound.setOn('bgm', true); Sound.setVolume('bgm', 70); Sound.setVolume('battle', 80);
     // 画面：タイトルの「タップしてスタート」と設定の音量
     App.init();
     ok(document.getElementById('titleMenu')._html.includes('タップしてスタート'), 'タイトルに「タップしてスタート」');
     App.settings();
     const m = document.getElementById('modalBox')._html;
-    ok(m.includes('BGMの音量') && m.includes('効果音の音量') && m.includes('data-act="mute"'), '設定にBGM・効果音の音量とミュート');
+    ok(['bgm', 'battle', 'ui', 'jingle'].every(k => m.includes(`data-snd="toggle" data-kind="${k}"`)), '設定に BGM・戦闘の効果音・操作音・ジングルのオン・オフ');
+    ok(['bgm', 'battle', 'ui'].every(k => m.includes(`data-vol="${k}"`)) && !m.includes('data-vol="jingle"'), '音量は BGM・戦闘の効果音・操作音（ジングルはオン・オフだけ）');
+    ok(['all', 'ui', 'sfx', 'none'].every(k => m.includes(`data-snd="preset" data-kind="${k}"`)), 'プリセット4つ');
     print(fails === 0 ? 'ALL OK' : `FAILED: ${fails}`);
   } catch (e) { print('ERROR: ' + e + '\n' + e.stack); }
 })();

@@ -654,26 +654,47 @@ const App = (() => {
   function settings(back) {
     const st = D().settings;
     const ac = Sound.cfg;
-    const vol = (k, name) => `<div class="setrow vol"><div class="grow"><b>${name}</b>
-        <div class="volrow"><input type="range" min="0" max="100" step="5" value="${ac[k]}" data-vol="${k}" ${ac[k + 'Mute'] ? 'disabled' : ''}><span class="volnum" id="volnum-${k}">${ac[k]}%</span></div></div>
-      <button class="btn small ${ac[k + 'Mute'] ? 'gray' : 'green'}" data-act="mute" data-arg="${k}">${ac[k + 'Mute'] ? 'ミュート中' : '音あり'}</button></div>`;
+    // 音の種類ごとの行：オン・オフ（大きめのボタン）と音量のつまみ。ジングルはオン・オフだけ
+    const KIND = [
+      ['bgm', 'BGM', ''],
+      ['battle', '戦闘の効果音', '攻撃・命中・撃破など'],
+      ['ui', '操作音', 'ボタンのタップ'],
+      ['jingle', 'ジングル', '勝利・敗北・レベルアップ'],
+    ];
+    const row = ([k, name, sub]) => `<div class="setrow snd ${ac[k + 'On'] ? '' : 'off'}">
+        <div class="sndhead"><div class="grow"><b>${name}</b>${sub ? `<div class="muted small">${sub}</div>` : ''}</div>
+          <button class="sndtog ${ac[k + 'On'] ? 'on' : ''}" data-snd="toggle" data-kind="${k}" aria-pressed="${ac[k + 'On']}">${ac[k + 'On'] ? 'オン' : 'オフ'}</button></div>
+        ${k === 'jingle' ? '' : `<div class="volrow"><input type="range" min="0" max="100" step="5" value="${ac[k]}" data-vol="${k}" ${ac[k + 'On'] ? '' : 'disabled'} aria-label="${name}の音量"><span class="volnum" id="volnum-${k}">${ac[k]}%</span></div>`}
+      </div>`;
+    const now = Sound.presetNow();
+    const presets = Object.keys(Sound.PRESETS).map(id => `<button class="sndpre ${now === id ? 'on' : ''}" data-snd="preset" data-kind="${id}">${Sound.PRESETS[id].name}</button>`).join('');
     modal(`<h3>⚙️ 設定</h3>
-      ${vol('bgm', 'BGMの音量')}${vol('sfx', '効果音の音量')}
+      <div class="sndpres">${presets}</div>
+      ${KIND.map(row).join('')}
       <div class="setrow"><div class="grow"><b>攻撃カードのミニゲーム</b><div class="muted">オフにすると威力はいつも1.0倍</div></div>
       <button class="btn small ${st.minigame ? 'green' : 'gray'}" data-act="mg">${st.minigame ? 'オン' : 'オフ'}</button></div>
       <div class="muted center small">iPhone はマナーモード（消音スイッチ）がオンだと音が出ません</div>
       <div class="muted center small">版 ${typeof Updater !== 'undefined' && Updater.VERSION ? Updater.VERSION : '—'}</div>
       <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, act => {
       if (act === 'mg') { st.minigame = !st.minigame; Save.write(); settings(back); }
-      else if (act === 'mute') { Sound.setMute(arg, !Sound.cfg[arg + 'Mute']); settings(back); }
       else if (back) back();
     });
-    // つまみを動かしたらすぐ反映して保存（効果音はためしに鳴らす）
+    // 音のボタンは画面を閉じずにその場で反映（data-snd は modal の data-act とは別に受ける）
+    for (const b of $('modalBox').querySelectorAll('[data-snd]')) {
+      b.onclick = e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (b.dataset.snd === 'toggle') Sound.setOn(b.dataset.kind, !Sound.cfg[b.dataset.kind + 'On']);
+        else Sound.preset(b.dataset.kind);
+        settings(back);
+      };
+    }
+    // つまみを動かしたらすぐ反映して保存（離したら、ためしに鳴らす）
     for (const r of $('modalBox').querySelectorAll('input[type=range]')) {
       r.oninput = () => { Sound.setVolume(r.dataset.vol, r.value); const n = $('volnum-' + r.dataset.vol); if (n) n.textContent = r.value + '%'; };
-      r.onchange = () => { if (r.dataset.vol === 'sfx') Sound.sfx('heal'); };
+      r.onchange = () => { if (r.dataset.vol === 'battle') Sound.sfx('hit'); else if (r.dataset.vol === 'ui') Sound.sfx('tap'); };
     }
   }
+
 
   // ---------- ショップ ----------
   function shop(tab) {

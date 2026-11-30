@@ -1,35 +1,69 @@
 'use strict';
 // ===== 音（Web Audio API・音声ファイルなし） =====
 // ・Sound.unlock()  … iOS は最初のタップまで音を出せないので、タイトルの「タップしてスタート」で呼ぶ
-// ・Sound.sfx(名前) … 効果音（下の SFX にある名前）
-// ・音量は localStorage の 'mecha-mushi-audio' に保存（セーブデータとは別）
+// ・Sound.sfx(名前) … 効果音（下の SFX にある名前）。鳴らしたら true
+// ・音の種類：bgm（BGM）／battle（戦闘の効果音）／ui（操作音＝ボタンのタップ）／jingle（勝利・敗北・レベルアップ）
+//   それぞれオン・オフ（jingle 以外は音量も）。localStorage の 'mecha-mushi-audio' に保存（セーブデータとは別）
 // ・アプリを切りかえたり画面を消したりしたら止め、戻ったら再開する
 const Sound = (() => {
   const KEY = 'mecha-mushi-audio';
   const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
-  let ctx = null, master = null, bgmBus = null, sfxBus = null, noiseBuf = null;
+  let ctx = null, master = null, bgmBus = null, sfxBus = null, uiBus = null, noiseBuf = null;
+  let curOut = null;   // 効果音を鳴らしている間の出口（種類ごとのバス）
   let unlocked = false;
 
-  // ---------- 音量設定 ----------
-  const DEF = { bgm: 70, sfx: 80, bgmMute: false, sfxMute: false };
-  let cfg = Object.assign({}, DEF);
-  try {
-    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(KEY);
-    if (raw) Object.assign(cfg, JSON.parse(raw));
-  } catch (e) { /* 読めなければ初期値 */ }
+  // ---------- 音の設定（種類ごとのオン・オフと音量） ----------
+  const KINDS = ['bgm', 'battle', 'ui', 'jingle'];       // jingle は音量なし（BGM の音量・戦闘の効果音の音量で鳴る）
+  const DEF = { bgmOn: true, bgm: 70, battleOn: true, battle: 80, uiOn: true, ui: 80, jingleOn: true };
   const clamp = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
-  cfg.bgm = clamp(cfg.bgm); cfg.sfx = clamp(cfg.sfx);
+  // 保存された設定を読む。前の形（bgm／sfx の音量とミュート）なら引き継ぐ
+  function loadCfg(raw) {
+    const c = Object.assign({}, DEF);
+    if (!raw) return c;
+    const o = JSON.parse(raw);
+    if ('sfx' in o || 'bgmMute' in o || 'sfxMute' in o) {
+      if ('bgm' in o) c.bgm = o.bgm;
+      c.bgmOn = !o.bgmMute;
+      if ('sfx' in o) { c.battle = o.sfx; c.ui = o.sfx; }
+      c.battleOn = c.uiOn = !o.sfxMute;
+    } else {
+      for (const k in DEF) if (k in o) c[k] = typeof DEF[k] === 'boolean' ? !!o[k] : o[k];
+    }
+    c.bgm = clamp(c.bgm); c.battle = clamp(c.battle); c.ui = clamp(c.ui);
+    return c;
+  }
+  let cfg;
+  try { cfg = loadCfg(typeof localStorage !== 'undefined' && localStorage.getItem(KEY)); } catch (e) { cfg = Object.assign({}, DEF); }
   function saveCfg() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* 保存できなくても続ける */ } }
-  // 0〜100% を聞こえ方に合わせて2乗の音量に
-  const level = (v, mute) => (mute ? 0 : Math.pow(v / 100, 2));
+  // 0〜100% を聞こえ方に合わせて2乗の音量に（オン・オフは音量とは別に判定する）
+  const level = v => Math.pow(v / 100, 2);
   function applyVolume() {
     if (!ctx) return;
     const t = ctx.currentTime;
-    bgmBus.gain.setTargetAtTime(level(cfg.bgm, cfg.bgmMute) * 0.55, t, 0.02);
-    sfxBus.gain.setTargetAtTime(level(cfg.sfx, cfg.sfxMute) * 0.8, t, 0.02);
+    bgmBus.gain.setTargetAtTime(level(cfg.bgm) * 0.55, t, 0.02);
+    sfxBus.gain.setTargetAtTime(level(cfg.battle) * 0.8, t, 0.02);
+    uiBus.gain.setTargetAtTime(level(cfg.ui) * 0.8, t, 0.02);
   }
-  function setVolume(kind, v) { cfg[kind] = clamp(v); saveCfg(); applyVolume(); }
-  function setMute(kind, on) { cfg[kind + 'Mute'] = !!on; saveCfg(); applyVolume(); }
+  const on = kind => !!cfg[kind + 'On'];
+  function setVolume(kind, v) { if (kind === 'jingle') return; cfg[kind] = clamp(v); saveCfg(); applyVolume(); }
+  function setOn(kind, v) {
+    cfg[kind + 'On'] = !!v; saveCfg(); applyVolume();
+    if (kind === 'bgm' && typeof Music !== 'undefined') Music.onBgmToggle(!!v);   // BGM をオンにしたら、その画面の曲がすぐ鳴る
+  }
+  // よく使う組み合わせ（音量は変えない）
+  const PRESETS = {
+    all:  { name: 'すべてオン', bgmOn: true, battleOn: true, uiOn: true, jingleOn: true },
+    ui:   { name: '操作音だけ', bgmOn: false, battleOn: false, uiOn: true, jingleOn: false },
+    sfx:  { name: '効果音だけ', bgmOn: false, battleOn: true, uiOn: true, jingleOn: true },
+    none: { name: 'すべてオフ', bgmOn: false, battleOn: false, uiOn: false, jingleOn: false },
+  };
+  function preset(id) {
+    const p = PRESETS[id];
+    if (!p) return;
+    for (const k of KINDS) if (cfg[k + 'On'] !== p[k + 'On']) setOn(k, p[k + 'On']);
+  }
+  // 今の設定がどのプリセットと同じか（なければ null）
+  const presetNow = () => Object.keys(PRESETS).find(id => KINDS.every(k => cfg[k + 'On'] === PRESETS[id][k + 'On'])) || null;
 
   // ---------- 準備 ----------
   function build() {
@@ -40,6 +74,7 @@ const Sound = (() => {
     master.connect(ctx.destination);
     bgmBus = ctx.createGain(); bgmBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.connect(master);
+    uiBus = ctx.createGain(); uiBus.connect(master);
     // ノイズ（ザッという音）の元：1秒分
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -82,7 +117,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(out || sfxBus);
+    o.connect(g); g.connect(out || curOut || sfxBus);
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
   // ノイズ：filter=フィルターの種類, f=中心の周波数, to=終わりの周波数
@@ -96,7 +131,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(fl); fl.connect(g); g.connect(out || sfxBus);
+    s.connect(fl); fl.connect(g); g.connect(out || curOut || sfxBus);
     s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
   }
   const N = n => 440 * Math.pow(2, (n - 69) / 12);   // MIDIの音番号 → 周波数
@@ -147,12 +182,28 @@ const Sound = (() => {
     return WEAPON_SFX[weaponId] || (w && w.cat === 'ranged' ? 'shot' : w && w.cat === 'support' ? 'puff' : 'slash');
   }
 
+  // 効果音の種類：タップ＝操作音、レベルアップ＝ジングル、それ以外＝戦闘の効果音
+  const kindOf = name => (name === 'tap' ? 'ui' : name === 'levelup' ? 'jingle' : 'battle');
   let lastTap = 0;
   function sfx(name) {
-    if (!ctx || !unlocked || !SFX[name] || ctx.state !== 'running') return;
-    if (cfg.sfxMute || cfg.sfx === 0) return;
-    if (name === 'tap') { const n = ctx.currentTime; if (n - lastTap < 0.04) return; lastTap = n; }
-    try { SFX[name](); } catch (e) { /* 音で止めない */ }
+    if (!ctx || !unlocked || !SFX[name] || ctx.state !== 'running') return false;
+    const kind = kindOf(name);
+    if (!on(kind)) return false;
+    if (name === 'tap') { const n = ctx.currentTime; if (n - lastTap < 0.04) return false; lastTap = n; }
+    curOut = kind === 'ui' ? uiBus : sfxBus;   // レベルアップは戦闘の効果音の音量で鳴らす
+    try { SFX[name](); } catch (e) { /* 音で止めない */ } finally { curOut = null; }
+    return true;
+  }
+  // テスト用：本物の代わりの「音の場」を使う（時間を進めて流れを確かめる）
+  function _useContext(ac) {
+    ctx = ac;
+    master = ac.createDynamicsCompressor(); master.connect(ac.destination);
+    bgmBus = ac.createGain(); bgmBus.connect(master);
+    sfxBus = ac.createGain(); sfxBus.connect(master);
+    uiBus = ac.createGain(); uiBus.connect(master);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    unlocked = true;
+    applyVolume();
   }
 
   // 点検用：効果音や曲を、スピーカーに出さずに作って、いちばん大きい所（peak）と平均の大きさ（rms）を返す
@@ -178,7 +229,7 @@ const Sound = (() => {
   const measureSfx = name => measure(() => SFX[name](), 1.2);
 
   return {
-    unlock, sfx, attackSfx, setVolume, setMute, measure, measureSfx,
+    unlock, sfx, attackSfx, on, setOn, setVolume, preset, presetNow, PRESETS, KINDS, kindOf, loadCfg, measure, measureSfx, _useContext,
     get cfg() { return Object.assign({}, cfg); },
     get unlocked() { return unlocked; },
     get ctx() { return ctx; },
@@ -326,33 +377,46 @@ const Music = (() => {
 
   // ---------- 再生 ----------
   let cur = null, timer = null, wanted = null;
+  let scheduled = 0;   // 予約した音の数（テスト用）
   function tick() {
     const ac = Sound.ctx;
     if (!cur || !ac) return;
     if (ac.state !== 'running') return;              // 止まっている間は予約しない（戻ったら続きから）
+    // ジングルは1回で終わり。最後の音を予約し終えたら、鳴り終わり（最後の音の時刻＋0.4秒）を待って、待っていた曲へ。
+    // ※この判定は下の「遅れたら今から」より先に行う。逆だと最後の音の時刻が今の時刻に書き換えられ続け、
+    //   ジングルがいつまでも終わらず、その後の曲がずっと鳴らなかった（戦闘後に BGM が鳴らない不具合）
+    if (cur.c.once && cur.step >= cur.c.total) {
+      if (ac.currentTime >= cur.end + 0.4) { const w = wanted; try { cur.gain.disconnect(); } catch (e) { /* 外すだけ */ } cur = null; if (w) play(w); }
+      return;
+    }
     if (cur.next < ac.currentTime - 0.3) cur.next = ac.currentTime + 0.05;   // 大きく遅れたら今から
     while (cur.next < ac.currentTime + 0.15) {
-      if (cur.c.once && cur.step >= cur.c.total) {
-        // ジングルは1回で終わり。鳴り終わったら、待っていた曲へ
-        if (ac.currentTime > cur.next + 0.4) { const w = wanted; cur.gain.disconnect(); cur = null; if (w) play(w); }
-        return;
-      }
-      scheduleStep(ac, cur.gain, cur.c, cur.step % cur.c.total, cur.next);
+      if (cur.c.once && cur.step >= cur.c.total) { cur.end = cur.next; return; }
+      if (cur.c.once || Sound.on('bgm')) { scheduleStep(ac, cur.gain, cur.c, cur.step % cur.c.total, cur.next); scheduled++; }
       cur.step = cur.c.once ? cur.step + 1 : (cur.step + 1) % cur.c.total;
       cur.next += cur.c.spb;
+      if (cur.c.once && cur.step >= cur.c.total) { cur.end = cur.next; return; }
     }
   }
   function play(id) {
-    wanted = id;
-    if (cur && cur.id === id) return;
-    if (cur && cur.c.once) return;   // ジングルの途中：鳴り終わってから id を鳴らす
+    if (cur && cur.id === id) { wanted = id; return; }
+    if (cur && cur.c.once) { wanted = id; return; }   // ジングルの途中：鳴り終わってから id を鳴らす
     stop();
+    wanted = id;   // stop() は wanted を消すので、そのあとで覚える（音が有効になる前に頼まれた曲も覚えておける）
     const ac = Sound.ctx;
     if (!ac || !Sound.unlocked || typeof SONGS === 'undefined' || !SONGS[id]) return;   // 音が有効になったら鳴らす
-    const g = ac.createGain(); g.gain.value = 1; g.connect(Sound.bgmBus);
+    const g = ac.createGain(); g.gain.value = Sound.on('bgm') ? 1 : 0; g.connect(Sound.bgmBus);
     cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.08, gain: g };
-    if (!timer) timer = setInterval(tick, 25);
+    startTimer();
     tick();
+  }
+  function startTimer() { if (!timer && typeof setInterval === 'function') timer = setInterval(tick, 25); }
+  // BGM のオン・オフを切りかえたとき：オフなら鳴っている音を消し（予約もしない）、オンならすぐ続きを鳴らす
+  function onBgmToggle(onNow) {
+    if (!cur || cur.c.once) return;
+    const ac = Sound.ctx;
+    try { cur.gain.gain.cancelScheduledValues(ac.currentTime); cur.gain.gain.setTargetAtTime(onNow ? 1 : 0, ac.currentTime, 0.01); } catch (e) { /* 切りかえだけ */ }
+    if (onNow) { cur.next = ac.currentTime + 0.05; tick(); }
   }
   // ジングル（勝利・敗北）：今の曲を止めて1回だけ鳴らす。終わったら、その後に頼まれた曲を鳴らす
   function jingle(id) {
@@ -360,9 +424,10 @@ const Music = (() => {
     wanted = null;
     const ac = Sound.ctx;
     if (!ac || !Sound.unlocked || !SONGS[id]) return;
+    if (!Sound.on('jingle')) return;   // ジングルがオフ：鳴らさない（次の曲はすぐ鳴らせる）
     const g = ac.createGain(); g.connect(Sound.bgmBus);
-    cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.05, gain: g };
-    if (!timer) timer = setInterval(tick, 25);
+    cur = { id, c: compile(id), step: 0, next: ac.currentTime + 0.05, end: Infinity, gain: g };
+    startTimer();
     tick();
   }
   function stop(fade) {
@@ -387,5 +452,10 @@ const Music = (() => {
     }, sec + 1.5);
   }
 
-  return { play, jingle, stop, resumeWanted, compile, seconds, measureSong, midi, get current() { return cur ? cur.id : null; }, INST, DRUM };
+  return {
+    play, jingle, stop, resumeWanted, onBgmToggle, compile, seconds, measureSong, midi, INST, DRUM,
+    get current() { return cur ? cur.id : null; },
+    get wanted() { return wanted; },
+    _tick: tick, get _scheduled() { return scheduled; },   // テスト用
+  };
 })();
