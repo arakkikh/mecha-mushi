@@ -69,7 +69,10 @@ const App = (() => {
     const cleared = Math.min(d.cleared, STAGES.length);
     const tile = (act, k, alt, name, sub) =>
       `<button class="tbtn" data-act="${act}"><span class="ticon">${ic(k, alt)}</span><span class="tl"><b>${name}</b><small>${sub}</small></span></button>`;
-    $('titleMenu').innerHTML = `
+    const saved = Save.battleLoad();
+    const cont = saved ? `<button class="tbtn main resume" data-act="resume"><span class="ticon">${ic('free', '⚔️')}</span>
+        <span class="tl"><b>戦闘の続きから</b><small>${savedBattleLabel(saved)}</small></span><span class="tgo">▶</span></button>` : '';
+    $('titleMenu').innerHTML = `${cont}
       <button class="tbtn main" data-act="story"><span class="ticon">${ic('story', '📖')}</span>
         <span class="tl"><b>ストーリー</b><small>${CHAPTERS.length}章${STAGES.length}ステージ　クリア ${cleared}/${STAGES.length}</small>
         <span class="tbar"><i style="width:${Math.round(cleared / STAGES.length * 100)}%"></i></span></span><span class="tgo">▶</span></button>
@@ -92,6 +95,7 @@ const App = (() => {
       if (!btn) return;
       const a = btn.dataset.act;
       if (a === 'start') { started = true; Sound.unlock(); Sound.sfx('tap'); Music.resumeWanted(); title(); }
+      else if (a === 'resume') resumeBattle();
       else if (a === 'story') storyList();
       else if (a === 'free') freeBattle();
       else if (a === 'wild') wildList();
@@ -207,7 +211,14 @@ const App = (() => {
         prep(cfg);
       }
       if (a === 'deck') cardsPage('deck', () => prep(cfg));
-      if (a === 'go') startBattle(cfg);
+      if (a === 'go') {
+        // 途中の戦闘が残っていたら、新しく始めると消えることを確かめる
+        if (Save.battleLoad()) {
+          modal(`<h3>途中の戦闘があります</h3><p class="center">新しく出撃すると、途中の戦闘は消えます。<br>出撃しますか？</p>
+            <div class="btnrow"><button class="btn red" data-act="go">出撃する</button><button class="btn gray" data-act="no">やめる</button></div>`,
+          act => { if (act === 'go') startBattle(cfg); });
+        } else startBattle(cfg);
+      }
     });
   }
   function deckSummary() {
@@ -231,16 +242,71 @@ const App = (() => {
     const before = new Map(party.map(u => [u.id, u.lv]));
     show('scr-battle');
     const got = [];
-    const extra = cfg.mode === 'story' || cfg.mode === 'wild' ? {
-      chestsTaken: Save.chestsTaken(cfg.stage),
-      onChest: ev => { Save.takeChest(cfg.stage, ev.idx, ev.get); got.push(ev.get); },
-    } : { noChests: true };
+    const extra = battleExtra(cfg, got);
+    extra.chestsTaken = cfg.mode === 'story' || cfg.mode === 'wild' ? Save.chestsTaken(cfg.stage) : undefined;
     extra.deck = D().deck.slice();
     extra.minigame = D().settings.minigame;
     extra.chapter = chapterOf(cfg);
     const dexSnap = Save.dexSnapshot();             // 戦闘後に「図鑑に登録！」を知らせるため、登録前の状態を写す
     Save.dexEnemies(cfg.enemies); Save.write();   // 戦った敵を図鑑に
+    extra.onSave = battleSaver(cfg, sortie.slice(), before, got, dexSnap, extra);
     BattleUI.start(cfg.stage, party, cfg.enemies, (r, b) => onBattleEnd(cfg, r, b, before, got, dexSnap), extra);
+  }
+
+  // 宝箱（ストーリー・荒野だけ）
+  function battleExtra(cfg, got) {
+    return cfg.mode === 'story' || cfg.mode === 'wild' ? {
+      onChest: ev => { Save.takeChest(cfg.stage, ev.idx, ev.get); got.push(ev.get); },
+    } : { noChests: true };
+  }
+
+  // ---------- 戦闘の途中セーブ（js/save.js の battleSave） ----------
+  // 戦闘の区切りごとに、続きを始めるのに必要なものをまとめて保存する
+  function battleSaver(cfg, party, before, got, dexSnap, extra) {
+    const c = { mode: cfg.mode, index: cfg.index, name: cfg.stage.name, key: cfg.stage.key };
+    if (cfg.mode === 'free') Object.assign(c, { stage: cfg.stage, enemies: cfg.enemies, reward: cfg.reward });
+    return data => Save.battleSave({
+      v: 1, at: Date.now(), cfg: c, party, before: [...before], got, dexSnap,
+      minigame: extra.minigame, chapter: extra.chapter, b: data.b, enemyNext: data.enemyNext,
+    });
+  }
+
+  // 保存した戦闘のステージ情報（cfg）を作り直す。作れなければ null
+  function cfgFromSaved(c) {
+    if (c.mode === 'story' && STAGES[c.index]) return { stage: STAGES[c.index], enemies: STAGES[c.index].enemies, mode: 'story', index: c.index, back: storyList };
+    if (c.mode === 'wild' && WILDS[c.index]) return { stage: WILDS[c.index], enemies: WILDS[c.index].enemies, mode: 'wild', index: c.index, back: wildList };
+    if (c.mode === 'free') return { stage: c.stage, enemies: c.enemies, mode: 'free', reward: c.reward, back: freeBattle };
+    return null;
+  }
+
+  // 「戦闘の続きから」
+  function resumeBattle() {
+    const rec = Save.battleLoad();
+    const cfg = rec && cfgFromSaved(rec.cfg);
+    if (!cfg) { Save.battleClear(); toast('続きのデータが読めませんでした'); title(); return; }
+    const d = D();
+    sortie = rec.party.filter(id => d.roster.some(u => u.id === id));
+    const before = new Map(rec.before);
+    const got = rec.got || [];
+    // 宝箱を開けた直後（次の保存の前）に閉じられた場合：セーブでは取得済みなので、もう開けられないようにする
+    if (cfg.mode !== 'free') {
+      const taken = Save.chestsTaken(cfg.stage);
+      for (const c of rec.b.chests) if (c.state === 'closed' && taken.includes(c.i)) c.state = 'done';
+    }
+    const extra = battleExtra(cfg, got);
+    extra.deck = rec.b.deck.map(c => c.id);
+    extra.minigame = rec.minigame;
+    extra.chapter = rec.chapter;
+    extra.onSave = battleSaver(cfg, rec.party, before, got, rec.dexSnap, extra);
+    show('scr-battle');
+    BattleUI.resume({ b: rec.b, enemyNext: rec.enemyNext }, cfg.stage, (r, b) => onBattleEnd(cfg, r, b, before, got, rec.dexSnap), extra);
+  }
+
+  // 途中の戦闘の説明（タイトルのボタン用）
+  function savedBattleLabel(rec) {
+    const c = rec.cfg;
+    const where = c.mode === 'story' ? `STAGE ${c.index + 1} ${c.name}` : c.mode === 'wild' ? `荒野${c.index + 1} ${c.name}` : `フリーバトル ${c.name}`;
+    return `${where}　ターン ${rec.b.turn}`;
   }
 
   function onBattleEnd(cfg, r, b, before, got, dexSnap) {
@@ -299,6 +365,7 @@ const App = (() => {
     }
     if (dexSnap) { const n = dexNotice(Save.dexNew(dexSnap)); if (n) lines.push(n); }
     Save.write();
+    Save.battleClear();   // 結果を保存したので、途中セーブはもういらない
     const win = r === 'win';
     const hasNext = cfg.mode === 'story' && win && cfg.index + 1 < STAGES.length;
     modal(`<h3 class="${win ? 'result-win' : 'result-lose'}">${win ? '🏆 勝利！' : '💥 敗北…'}</h3>
@@ -813,10 +880,13 @@ const App = (() => {
       ${KIND.map(row).join('')}
       <div class="setrow"><div class="grow"><b>攻撃カードのミニゲーム</b><div class="muted">オフにすると威力はいつも1.0倍</div></div>
       <button class="btn small ${st.minigame ? 'green' : 'gray'}" data-act="mg">${st.minigame ? 'オン' : 'オフ'}</button></div>
+      <div class="setrow"><div class="grow"><b>データのバックアップ</b><div class="muted">書き出し・読み込み</div></div>
+      <button class="btn small" data-act="backup">開く</button></div>
       <div class="muted center small">iPhone はマナーモード（消音スイッチ）がオンだと音が出ません</div>
       <div class="muted center small">版 ${typeof Updater !== 'undefined' && Updater.VERSION ? Updater.VERSION : '—'}</div>
       <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, act => {
       if (act === 'mg') { st.minigame = !st.minigame; Save.write(); settings(back); }
+      else if (act === 'backup') backupPage(back);
       else if (back) back();
     });
     // 音のボタンは画面を閉じずにその場で反映（data-snd は modal の data-act とは別に受ける）
@@ -835,6 +905,63 @@ const App = (() => {
     }
   }
 
+  // ---------- データの書き出し・読み込み ----------
+  // Safari とホーム画面のアプリは保存場所が別なので、文字列にしてメモなどに残せるようにする
+  function backupPage(back, keepIn) {
+    modal(`<h3>データのバックアップ</h3>
+      <p class="muted small">Safari とホーム画面のアプリは、データの保存場所が別々です。Safari の履歴を消すとデータも消えます。ときどき書き出して、メモアプリなどに貼っておくと安心です。</p>
+      <div class="bkbox"><b>書き出す</b>
+        <button class="btn" data-bk="copy">データをコピーする</button>
+        <textarea id="bkOut" class="bktext hidden" readonly aria-label="書き出したデータ"></textarea>
+        <div class="muted small hidden" id="bkOutNote">コピーできなかったので、上の文字を長押しして全部選び、コピーしてください。</div></div>
+      <div class="bkbox"><b>読み込む</b>
+        <textarea id="bkIn" class="bktext" placeholder="書き出した文字をここに貼り付け" aria-label="読み込むデータ"></textarea>
+        <button class="btn gold" data-bk="load">読み込む</button>
+        <div class="bkerr" id="bkErr"></div></div>
+      <div class="btnrow"><button class="btn gray" data-act="close">閉じる</button></div>`, () => settings(back));
+    if (keepIn) $('bkIn').value = keepIn;
+    for (const btn of $('modalBox').querySelectorAll('[data-bk]')) {
+      btn.onclick = e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (btn.dataset.bk === 'copy') copyBackup();
+        else loadBackup(back);
+      };
+    }
+  }
+  function copyBackup() {
+    const text = Save.exportText(Sound.cfg);
+    const fallback = () => {
+      const out = $('bkOut');
+      out.value = text;
+      out.classList.remove('hidden');
+      $('bkOutNote').classList.remove('hidden');
+      try { out.focus(); out.select(); out.setSelectionRange(0, text.length); } catch (e) { /* 選べなくても表示はする */ }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast('コピーしました。メモアプリなどに貼り付けて保存してください', 2600), fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
+  }
+  function loadBackup(back) {
+    const raw = $('bkIn').value;
+    const p = Save.parseBackup(raw);
+    if (!p.ok) { $('bkErr').textContent = p.err; return; }
+    const s = p.summary;
+    const when = s.at ? `<br><small class="muted">書き出した日時 ${String(s.at).slice(0, 16).replace(/[<>&]/g, '')}</small>` : '';
+    modal(`<h3>データを上書きしますか？</h3>
+      <p class="center">今のデータは消えて、読み込んだデータに置きかわります。<br>途中の戦闘も消えます。</p>
+      <div class="card center">ストーリー クリア ${s.cleared}/${STAGES.length}・仲間 ${s.units}体・お金 ${s.money}${when}</div>
+      <div class="btnrow"><button class="btn red" data-act="yes">上書きする</button><button class="btn gray" data-act="no">やめる</button></div>`,
+    act => {
+      if (act !== 'yes') { backupPage(back, raw); return; }
+      if (!Save.importBackup(p)) { toast('読み込めませんでした'); backupPage(back, raw); return; }
+      if (p.audio) Sound.setCfg(p.audio);
+      sortie = null;
+      title();
+      toast('データを読み込みました');
+    });
+  }
 
   // ---------- ショップ ----------
   function shop(tab) {
@@ -901,11 +1028,14 @@ const App = (() => {
       <div class="btnrow"><button class="btn" data-act="help">あそびかた</button></div>
       <div class="muted center">ミニゲームの設定はタイトルの「⚙️設定」で変えられます<br>（次の戦闘から反映）</div>
       <div class="btnrow"><button class="btn gray" data-act="close">続ける</button><button class="btn red" data-act="quit">あきらめる</button></div>`,
-    act => { if (act === 'help') help(); if (act === 'quit') title(); });
+    act => {
+      if (act === 'help') help();
+      if (act === 'quit') { BattleUI.stop(); Save.battleClear(); title(); }
+    });
     title();
   }
 
-  return { dexPage, dexUnitInfo, dexItemInfo, init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
+  return { resumeBattle, backupPage, copyBackup, loadBackup, dexPage, dexUnitInfo, dexItemInfo, init, show, modal, title, storyList, freeBattle, unitsPage, shop, prep, stageIntro, unitDetail, makeFreeCfg, cardsPage, settings, doSynth, wildList, wildIntro, onBattleEnd, get pot() { return pot; }, set pot(v) { pot = v; }, get sortie() { return sortie; } };
 })();
 
 window.addEventListener('DOMContentLoaded', App.init);

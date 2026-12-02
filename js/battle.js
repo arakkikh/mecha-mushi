@@ -13,13 +13,16 @@ const BattleUI = (() => {
   let reach = null;      // 移動範囲
   let origin = null;     // 移動前の位置
   let cardSel = null;    // 選択中のカード { deckIdx, id, tiles }
+  let stopped = false;   // あきらめて戦闘から出た（裏で残っている処理は何もしない）
+  let gen = 0;           // 戦闘ごとの番号（前の戦闘の処理が残っていても、新しい戦闘をさわらない）
   const unitEls = new Map();
   const chestEls = new Map();
 
-  // extra: { chestsTaken, noChests, onChest(ev), deck: [カードID], minigame: true/false }
+  // extra: { chestsTaken, noChests, onChest(ev), deck: [カードID], minigame: true/false, chapter, onSave({ b, enemyNext }) }
   function start(stage, playerSpecs, enemySpecs, onEnd, extra) {
     opts = Object.assign({ stage, onEnd }, extra || {});
     b = E.createBattle(stage, playerSpecs, enemySpecs, extra);
+    stopped = false; gen++;
     mode = 'idle'; sel = null; reach = null;
     buildBoard();
     renderUnits();
@@ -30,7 +33,48 @@ const BattleUI = (() => {
     banner(`🎯 ${E.goalText(b.goal, true)}`, 'player');
     Music.play(bgmFor('player'));
     ensureVisible(b.units[0].x, b.units[0].y, true);
+    checkpoint();
     return b;
+  }
+
+  // 途中セーブから続きを始める。data = { b, enemyNext }（enemyNext: 敵フェイズの最初からやり直す）
+  function resume(data, stage, onEnd, extra) {
+    opts = Object.assign({ stage, onEnd }, extra || {});
+    b = data.b;
+    stopped = false; gen++;
+    mode = 'idle'; sel = null; reach = null;
+    buildBoard();
+    renderUnits();
+    updateTop();
+    showInfo(null);
+    hideSheet();
+    $('goalBar').innerHTML = `🎯 ${E.goalText(b.goal)}`;
+    banner('つづきから', 'player');
+    const first = E.alive(b, 'player')[0];
+    if (first) ensureVisible(first.x, first.y, true);
+    if (data.enemyNext || E.alive(b, 'player').every(p => p.acted)) {
+      mode = 'busy';   // 敵フェイズが始まるまで盤面にさわれないように
+      Music.play(bgmFor('enemy'));
+      setTimeout(() => { if (!stopped && b === data.b) endPlayerPhase(); }, 900);
+    } else {
+      Music.play(bgmFor('player'));
+      checkpoint();
+    }
+    return b;
+  }
+
+  // 戦闘の状態を途中セーブする（自軍のユニットが行動を終えたとき・フェイズが変わるとき）
+  function checkpoint(enemyNext) {
+    if (!b || !opts || stopped || mode === 'over' || !opts.onSave) return;
+    if (b.phase !== 'player' || E.result(b)) return;
+    opts.onSave({ b, enemyNext: !!enemyNext });
+  }
+
+  // あきらめて戦闘から出る（もう途中セーブも結果の画面も出さない）
+  function stop() {
+    stopped = true;
+    mode = 'over';
+    hideSheet();
   }
 
   // ---------- 盤面の構築 ----------
@@ -490,6 +534,8 @@ const BattleUI = (() => {
     if (E.alive(b, 'player').every(p => p.acted)) {
       await wait(250);
       endPlayerPhase();
+    } else {
+      checkpoint();
     }
   }
 
@@ -692,7 +738,9 @@ const BattleUI = (() => {
   }
 
   async function endPlayerPhase() {
-    if (b.phase !== 'player' || mode === 'over') return;
+    if (!b || stopped || b.phase !== 'player' || mode === 'over') return;
+    checkpoint(true);   // 敵フェイズの途中で閉じられたら、敵フェイズの最初からやり直す
+    const g = gen;
     deselect();
     mode = 'busy';
     const ev = E.startPhase(b, 'enemy'); // 敵の行動済み解除・自動回復
@@ -711,12 +759,15 @@ const BattleUI = (() => {
       toast(`敵の増援が${spawned.length}体あらわれた！`);
       await wait(1000);
     }
+    if (stopped || g !== gen) return;
     await enemyPhase();
   }
 
   async function enemyPhase() {
+    const g = gen;
     const enemies = E.alive(b, 'enemy').slice();
     for (const u of enemies) {
+      if (stopped || g !== gen) return;
       if (u.hp <= 0 || u.acted) continue; // マヒ中は行動しない
       const plan = E.planAI(b, u);
       ensureVisible(u.x, u.y);
@@ -742,6 +793,7 @@ const BattleUI = (() => {
       if (await checkEnd()) return;
       await wait(150);
     }
+    if (stopped || g !== gen) return;
     // 自軍フェイズへ
     b.turn++;
     const ev = E.startPhase(b, 'player');
@@ -758,31 +810,46 @@ const BattleUI = (() => {
       toast('動ける味方がいない…');
       await wait(600);
       endPlayerPhase();
+    } else {
+      checkpoint();
     }
   }
 
   async function checkEnd() {
     const r = E.result(b);
     if (!r) return false;
+    const g = gen;
     mode = 'over';
     Music.jingle(r === 'win' ? 'win' : 'lose');
     await wait(500);
     banner(r === 'win' ? '勝利！' : '敗北…', r === 'win' ? 'player' : 'enemy');
     await wait(1300);
-    if (opts.onEnd) opts.onEnd(r, b);
+    if (opts.onEnd && !stopped && g === gen) opts.onEnd(r, b);
     return true;
   }
 
   function init() {
     $('board').addEventListener('click', onTap);
-    $('btnEnd').addEventListener('click', () => {
-      if (b && b.phase === 'player' && mode !== 'busy' && mode !== 'over') endPlayerPhase();
-    });
+    $('btnEnd').addEventListener('click', askEndTurn);
     window.addEventListener('resize', resize);
+    // アプリを切りかえたり閉じたりしたとき、操作の区切りなら今の状態を保存（行動の途中なら最後の区切りのまま）
+    const flush = () => { if (b && (mode === 'idle' || mode === 'selected')) checkpoint(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    window.addEventListener('pagehide', flush);
     initPinch();
     $('zoomIn').onclick = () => zoomBy(1.2);
     $('zoomOut').onclick = () => zoomBy(1 / 1.2);
   }
 
-  return { init, start, resize, tapCell, endPlayerPhase, get state() { return b; }, get mode() { return mode; } };
+  // 「ターン終了」：まだ行動していない味方がいたら確かめる
+  function askEndTurn() {
+    if (!b || stopped || b.phase !== 'player' || mode === 'busy' || mode === 'over') return;
+    const n = E.alive(b, 'player').filter(u => !u.acted).length;
+    if (!n || typeof App === 'undefined') { endPlayerPhase(); return; }
+    App.modal(`<h3>ターン終了</h3><p class="center">まだ行動していない仲間が${n}体います。<br>ターンを終了しますか？</p>
+      <div class="btnrow"><button class="btn red" data-act="end">ターン終了</button><button class="btn gray" data-act="no">やめる</button></div>`,
+    act => { if (act === 'end' && b && !stopped && b.phase === 'player' && mode !== 'busy' && mode !== 'over') endPlayerPhase(); });
+  }
+
+  return { init, start, resume, stop, resize, tapCell, endPlayerPhase, askEndTurn, get state() { return b; }, get mode() { return mode; } };
 })();

@@ -50,6 +50,13 @@ const Sound = (() => {
     cfg[kind + 'On'] = !!v; saveCfg(); applyVolume();
     if (kind === 'bgm' && typeof Music !== 'undefined') Music.onBgmToggle(!!v);   // BGM をオンにしたら、その画面の曲がすぐ鳴る
   }
+  // 書き出したデータの音の設定をまとめて戻す（js/save.js の読み込み）
+  function setCfg(o) {
+    const wasBgm = !!cfg.bgmOn;
+    cfg = loadCfg(JSON.stringify(o || {}));
+    saveCfg(); applyVolume();
+    if (wasBgm !== !!cfg.bgmOn && typeof Music !== 'undefined') Music.onBgmToggle(!!cfg.bgmOn);
+  }
   // よく使う組み合わせ（音量は変えない）
   const PRESETS = {
     all:  { name: 'すべてオン', bgmOn: true, battleOn: true, uiOn: true, jingleOn: true },
@@ -229,7 +236,7 @@ const Sound = (() => {
   const measureSfx = name => measure(() => SFX[name](), 1.2);
 
   return {
-    unlock, sfx, attackSfx, on, setOn, setVolume, preset, presetNow, PRESETS, KINDS, kindOf, loadCfg, measure, measureSfx, _useContext,
+    unlock, sfx, attackSfx, on, setOn, setVolume, setCfg, preset, presetNow, PRESETS, KINDS, kindOf, loadCfg, measure, measureSfx, _useContext,
     get cfg() { return Object.assign({}, cfg); },
     get unlocked() { return unlocked; },
     get ctx() { return ctx; },

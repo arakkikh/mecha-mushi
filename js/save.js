@@ -98,7 +98,113 @@ const Save = (() => {
     try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* 容量不足など */ }
   }
 
-  function reset() { localStorage.removeItem(KEY); fresh(); write(); }
+  function reset() { localStorage.removeItem(KEY); battleClear(); fresh(); write(); }
+
+  // ---------- 戦闘の途中セーブ ----------
+  // セーブデータとは別のキーに、いま遊んでいる戦闘を1つだけ保存する（アプリが閉じられても続きから遊べるように）
+  // { v: 1, cfg: { mode, index, name, key, stage?, enemies?, reward? }, party, before, got, dexSnap, minigame, chapter, b, enemyNext }
+  const BKEY = 'mecha-mushi-battle';
+  function battleSave(rec) {
+    try { localStorage.setItem(BKEY, JSON.stringify(rec)); } catch (e) { /* 保存できなくても続ける */ }
+  }
+  function battleClear() {
+    try { localStorage.removeItem(BKEY); } catch (e) { /* 何もしない */ }
+  }
+  // 読めないデータ・いまのゲームと合わないデータは捨てて null を返す
+  function battleLoad() {
+    let rec = null;
+    try { rec = JSON.parse(localStorage.getItem(BKEY) || 'null'); } catch (e) { rec = null; }
+    if (rec && battleValid(rec)) return rec;
+    if (rec !== null || localStorage.getItem(BKEY) !== null) battleClear();
+    return null;
+  }
+  function battleValid(r) {
+    if (!r || r.v !== 1 || !r.cfg || !r.b || !Array.isArray(r.party)) return false;
+    const c = r.cfg, b = r.b;
+    if (c.mode === 'story') { if (!STAGES[c.index] || STAGES[c.index].name !== c.name) return false; }
+    else if (c.mode === 'wild') { if (!WILDS[c.index] || WILDS[c.index].key !== c.key) return false; }
+    else if (c.mode === 'free') {
+      if (!c.stage || !Array.isArray(c.stage.rows) || !Array.isArray(c.stage.start) || !Array.isArray(c.enemies) || !c.reward) return false;
+    } else return false;
+    if (!Array.isArray(b.tiles) || !Array.isArray(b.units) || !Array.isArray(b.deck) || !Array.isArray(b.chests)) return false;
+    if (b.phase !== 'player' || !(b.turn >= 1) || !(b.w > 0) || !(b.h > 0) || b.tiles.length !== b.h) return false;
+    if (!b.units.length || !b.units.every(u => u && CLASSES[u.cls] && (u.side === 'player' || u.side === 'enemy') && typeof u.hp === 'number')) return false;
+    if (!b.units.some(u => u.side === 'player' && u.hp > 0)) return false;
+    if (!b.deck.every(c2 => c2 && CARDS[c2.id])) return false;
+    return true;
+  }
+
+  // ---------- データの書き出し・読み込み ----------
+  // セーブと音の設定を1つの文字列にする。メモアプリで記号が変わらないように、英数字だけ（base64）にする
+  const BACKUP_HEAD = 'MECHAMUSHI1:';
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function utf8Bytes(str) {
+    const out = [];
+    const enc = encodeURIComponent(str);
+    for (let i = 0; i < enc.length; i++) {
+      if (enc[i] === '%') { out.push(parseInt(enc.substr(i + 1, 2), 16)); i += 2; }
+      else out.push(enc.charCodeAt(i));
+    }
+    return out;
+  }
+  function utf8Text(bytes) {
+    let s = '';
+    for (const x of bytes) s += '%' + (x < 16 ? '0' : '') + x.toString(16);
+    return decodeURIComponent(s);
+  }
+  function b64Encode(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      s += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < bytes.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < bytes.length ? B64[n & 63] : '=');
+    }
+    return s;
+  }
+  function b64Decode(s) {
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s) || s.length % 4) throw new Error('bad base64');
+    const out = [];
+    for (let i = 0; i < s.length; i += 4) {
+      const n = [0, 1, 2, 3].map(k => (s[i + k] === '=' ? 0 : B64.indexOf(s[i + k])));
+      const v = (n[0] << 18) | (n[1] << 12) | (n[2] << 6) | n[3];
+      out.push((v >> 16) & 255);
+      if (s[i + 2] !== '=') out.push((v >> 8) & 255);
+      if (s[i + 3] !== '=') out.push(v & 255);
+    }
+    return out;
+  }
+  function exportText(audioCfg) {
+    const t = new Date(), p2 = n => (n < 10 ? '0' : '') + n;
+    const at = `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}`;   // 端末の時刻
+    const o = { app: 'mecha-mushi', v: 1, at, save: d, audio: audioCfg || null };
+    return BACKUP_HEAD + b64Encode(utf8Bytes(JSON.stringify(o)));
+  }
+  // 文字列を確かめる。{ ok: true, save, audio, summary } か { ok: false, err: 'わけ' }
+  function parseBackup(text) {
+    const s = String(text || '').replace(/\s+/g, '');
+    if (!s) return { ok: false, err: '文字が貼り付けられていません' };
+    if (s.indexOf(BACKUP_HEAD) !== 0) return { ok: false, err: 'メカムシ・タクティクスの書き出しデータではありません' };
+    let o;
+    try { o = JSON.parse(utf8Text(b64Decode(s.slice(BACKUP_HEAD.length)))); } catch (e) { return { ok: false, err: 'データが壊れています（全部コピーできているか確かめてください）' }; }
+    const sv = o && o.save;
+    if (!o || o.app !== 'mecha-mushi' || o.v !== 1 || !sv || sv.v !== 1 || !Array.isArray(sv.roster) || typeof sv.money !== 'number') {
+      return { ok: false, err: 'データの形が正しくありません' };
+    }
+    if (!sv.roster.some(u => u && CLASSES[u.cls])) return { ok: false, err: '仲間のデータがありません' };
+    const summary = {
+      cleared: Math.min(sv.cleared || 0, STAGES.length), units: sv.roster.filter(u => u && CLASSES[u.cls]).length,
+      money: sv.money, at: typeof o.at === 'string' ? o.at : '',
+    };
+    return { ok: true, save: sv, audio: o.audio && typeof o.audio === 'object' ? o.audio : null, summary };
+  }
+  // parseBackup の結果で今のデータを上書きする（途中の戦闘は消す）
+  function importBackup(p) {
+    if (!p || !p.ok) return false;
+    try { localStorage.setItem(KEY, JSON.stringify(p.save)); } catch (e) { return false; }
+    battleClear();
+    load();
+    write();
+    return true;
+  }
 
   // ---------- アイテム ----------
   function item(id) {
@@ -341,7 +447,7 @@ const Save = (() => {
 
   return {
     dexUnit, dexItem, dexEnemies, stageEnemies, syncDex, dexHasUnit, dexHasItem, dexSnapshot, dexNew,
-    load, write, reset, item, count, addItem, removeItem, canEquip, equipWeapon, equipPart,
+    load, write, reset, battleSave, battleLoad, battleClear, exportText, parseBackup, importBackup, item, count, addItem, removeItem, canEquip, equipWeapon, equipPart,
     buy, sell, sellPrice, applyBattle, syncRecruits, isDefaultWeapon,
     stageKey, chestsTaken, chestCount, grant, getLabel, takeChest,
     findRecipe, nearRecipe, canCraft, synth, recipeList,
